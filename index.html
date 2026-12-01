@@ -133,7 +133,14 @@ input[type=range]{flex:1;height:44px;accent-color:var(--acc)}
 .sv video{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .stip{position:absolute;left:12px;right:12px;top:max(12px,env(safe-area-inset-top));margin:0;background:rgb(0 0 0/.65);border-radius:12px;padding:10px 14px;font-size:16px;font-weight:600;text-align:center}
 .sconf,.sfail{position:absolute;left:12px;right:12px;bottom:12px;background:#1a1c1f;border-radius:16px;padding:14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
-.sconf .prev{background:#141414}
+.sgrid{display:grid;grid-template-columns:repeat(3,40px);gap:3px;background:#000;padding:4px;border-radius:8px}
+.sgrid button{width:40px;height:40px;border-radius:5px;border:0;padding:0;cursor:pointer;position:relative}
+.sgrid button:disabled{cursor:default}
+.sgrid button.sel{outline:3px solid #ff7a1a;outline-offset:1px;z-index:1}
+.sgrid button.fixd::after{content:"";position:absolute;right:3px;top:3px;width:8px;height:8px;border-radius:50%;background:#141414;border:1.5px solid #fff}
+.spal{display:flex;gap:8px;flex-wrap:wrap}
+.spal button{width:44px;height:44px;border-radius:10px;border:3px solid #444;cursor:pointer}
+.spal button[aria-pressed=true]{border-color:#fff}
 .sfail{flex-direction:column;align-items:stretch}.sfail p{margin:0}.sfail a{color:#ffb27a}
 .scan .btn.alt{color:#fff;border-color:#555}
 .sbar{padding:10px 12px max(12px,env(safe-area-inset-bottom));background:#111}
@@ -303,8 +310,9 @@ input[type=range]{flex:1;height:44px;accent-color:var(--acc)}
 <div class="scan" id="scan" role="dialog" aria-modal="true" aria-label="Quét bằng camera">
   <div class="sv"><canvas id="scv"></canvas><video id="vid" playsinline muted autoplay></video>
     <p class="stip" id="stip" aria-live="polite"></p>
-    <div class="sconf" id="sconf" hidden><div class="prev" id="sprev"></div><div><p id="sq" style="margin:0 0 10px"></p>
-      <div class="row" style="margin:0"><button class="btn go" id="sok">Đúng</button><button class="btn alt" id="sagain">Quét lại</button></div></div></div>
+    <div class="sconf" id="sconf" hidden><div class="sgrid" id="sprev"></div><div style="flex:1 1 180px"><p id="sq" style="margin:0 0 10px"></p>
+      <div class="spal" id="spal" hidden aria-label="Chọn màu đúng"></div>
+      <div class="row" style="margin:10px 0 0"><button class="btn go" id="sok">Đúng</button><button class="btn alt" id="sagain">Quét lại</button><button class="btn alt" id="scancel" hidden>Huỷ</button></div></div></div>
     <div class="sfail" id="sfail" hidden><p id="sfmsg"></p><button class="btn go" id="sphoto">Dùng cách chụp ảnh</button></div>
   </div>
   <div class="sbar"><div class="sdone" id="sdone"></div><div class="row" style="margin:8px 0 0;justify-content:space-between;align-items:center"><span id="scount" class="note" style="margin:0;color:#ccc"></span><button class="btn alt" id="sclose">Đóng</button></div></div>
@@ -452,10 +460,10 @@ const CAP=[
  ['U','Về lại xanh lá trước mặt, lật mặt trên về phía bạn: tâm <b>trắng</b> hướng về bạn, xanh dương ở trên.'],
  ['D','Về lại xanh lá trước mặt, lật mặt dưới lên phía bạn: tâm <b>vàng</b> hướng về bạn, xanh lá ở trên.']];
 const SOLVED=[...ORD].map(f=>f.repeat(9)).join('');
-let state=SOLVED.split(''), col={...STD}, shots={}, curFace=null, paint='U';
+let fixes={},state=SOLVED.split(''), col={...STD}, shots={}, curFace=null, paint='U';
 let sol=[], states=[], k=0, timer=null;
-try{const s=JSON.parse(localStorage.getItem('rubik1')||'null');if(s&&s.state&&s.state.length===54){state=s.state;col=s.col;shots=s.shots||{}}}catch(e){}
-const save=()=>{try{localStorage.setItem('rubik1',JSON.stringify({state,col,shots}))}catch(e){}};
+try{const s=JSON.parse(localStorage.getItem('rubik1')||'null');if(s&&s.state&&s.state.length===54){state=s.state;col=s.col;shots=s.shots||{};fixes=s.fixes||{}}}catch(e){}
+const save=()=>{try{localStorage.setItem('rubik1',JSON.stringify({state,col,shots,fixes}))}catch(e){}};
 
 /* ---------- validation ---------- */
 const CF=[[8,9,20],[6,18,38],[0,36,47],[2,45,11],[29,26,15],[27,44,24],[33,53,42],[35,17,51]];
@@ -488,7 +496,9 @@ function classify(){
   const pairs=[];for(const f of ORD)shots[f].forEach((rgb,i)=>{if(i===4)return;const L=lab(rgb);for(const g of ORD)pairs.push([d2(L,cen[g]),f,i,g])});
   pairs.sort((a,b)=>a[0]-b[0]);
   const cap={},done={};for(const g of ORD)cap[g]=8;
-  for(const[,f,i,g]of pairs){const key=f+i;if(done[key]||!cap[g])continue;done[key]=1;cap[g]--;state[ORD.indexOf(f)*9+i]=g}
+  /* cells the user corrected by hand are taken as given */
+  for(const f of ORD)if(shots[f])for(const[i,g]of Object.entries(fixes[f]||{})){if(+i===4)continue;done[f+i]=1;cap[g]--;state[ORD.indexOf(f)*9+ +i]=g}
+  for(const[,f,i,g]of pairs){const key=f+i;if(done[key]||cap[g]<=0)continue;done[key]=1;cap[g]--;state[ORD.indexOf(f)*9+i]=g}
   for(const f of ORD)state[ORD.indexOf(f)*9+4]=f;
   // display colours: nearest standard colour, each used once
   const sl={};for(const f of ORD)sl[f]=lab(hexRgb(STD[f]));
@@ -684,7 +694,7 @@ function sample(){
     out.push(ch.map(a=>{a.sort((m,n)=>m-n);return a[a.length>>1]||0}))}
   $('prev').innerHTML=out.map(c=>`<i style="background:${hex(c)}"></i>`).join('');return out;
 }
-$('take').onclick=()=>{shots[curFace]=sample();save();$('sheet').classList.remove('on');faces()};
+$('take').onclick=()=>{shots[curFace]=sample();delete fixes[curFace];save();$('sheet').classList.remove('on');faces()};
 $('cancel').onclick=()=>$('sheet').classList.remove('on');
 window.addEventListener('resize',()=>{if($('sheet').classList.contains('on'))sizeBox(true)});
 
@@ -1123,7 +1133,8 @@ function sMinis(){
   $('sdone').innerHTML=CAP.map(([f])=>{const s=shots[f];return`<button class="mini${s?' ok':''}" data-redo="${f}" aria-label="Mặt ${CNM[f]}${s?', đã quét, chạm để quét lại':', chưa quét'}" style="--c:${STD[f]}">${Array.from({length:9},(_,i)=>`<i style="${s?'background:'+hex(s[i]):i===4?'background:'+STD[f]:''}"></i>`).join('')}</button>`}).join('');
   $('scount').textContent=`${Object.keys(shots).length}/6 mặt`;
 }
-$('sdone').onclick=e=>{const b=e.target.closest('[data-redo]');if(!b||SC.lock)return;const f=b.dataset.redo;if(shots[f]){delete shots[f];save();sMinis();stip(`Quét lại mặt ${CNM[f]}. `+faceTip(f))}};
+$('sdone').onclick=e=>{const b=e.target.closest('[data-redo]');if(!b||SC.lock)return;const f=b.dataset.redo;if(!shots[f])return;
+  lockFace(f,shots[f].map((rgb,i)=>({rgb,f:i===4?f:(fixes[f]&&fixes[f][i])||guessFace(rgb)||f})),true)};
 async function openScan(){
   $('scan').classList.add('on');$('sfail').hidden=true;$('sconf').hidden=true;stip('Đang mở camera…');sMinis();
   try{
@@ -1146,7 +1157,7 @@ function loop(){
   const ctx=scv.getContext('2d'),k=Math.max(W/vw,H/vh),ox=(W-vw*k)/2,oy=(H-vh*k)/2;ctx.drawImage(vid,ox,oy,vw*k,vh*k);
   const S=Math.min(W*.8,H*.6),x0=(W-S)/2,y0=Math.max(64,(H-S)*.3);
   if(!SC.lock&&++SC.frame%3===0){SC.cells=sampleLive((x0-ox)/k,(y0-oy)/k,S/k);judge(SC.cells)}
-  guide(ctx,W,H,x0,y0,S,SC.lock?SC.lock.cells:SC.cells);
+  guide(ctx,W,H,x0,y0,S,SC.lock?(SC.lock.old?null:SC.lock.cells):SC.cells);
 }
 function sampleLive(sx,sy,sw){
   tctx.drawImage(vid,sx,sy,sw,sw,0,0,96,96);const d=tctx.getImageData(0,0,96,96).data,out=[];
@@ -1167,16 +1178,28 @@ function judge(cells){
   SC.hist.push(key);if(SC.hist.length>5)SC.hist.shift();stip(faceTip(f)+' Giữ yên…');
   if(SC.hist.length===5&&SC.hist.every(x=>x===key))lockFace(f,cells);
 }
-function lockFace(f,cells){
-  SC.lock={f,cells};try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}
-  $('sprev').innerHTML=cells.map(c=>`<i style="background:${STD[c.f]}"></i>`).join('');
-  $('sq').innerHTML=`Mặt <b>${CNM[f]}</b>. Màu trên máy giống cube thật chưa?`;
-  $('sconf').hidden=false;stip('Đã bắt được một mặt.');
+function lockFace(f,cells,old){
+  SC.lock={f,cells,old:!!old,labs:cells.map(c=>c.f),orig:cells.map(c=>c.f),sel:-1};if(!old)try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}
+  $('sq').innerHTML=`Mặt <b>${CNM[f]}</b>. ${old?'Chạm vào ô sai để sửa màu, hoặc quét lại.':'Màu giống cube thật chưa? Ô nào sai thì chạm vào để sửa.'}`;
+  $('sok').textContent=old?'Lưu':'Đúng';$('sagain').textContent='Quét lại';$('scancel').hidden=!old;
+  sEdit();$('sconf').hidden=false;stip(old?`Sửa màu mặt ${CNM[f]}.`:'Đã bắt được một mặt.');
 }
-$('sok').onclick=()=>{if(!SC.lock)return;shots[SC.lock.f]=SC.lock.cells.map(c=>c.rgb);save();SC.lock=null;SC.hist=[];$('sconf').hidden=true;sMinis();
+function sEdit(){const L=SC.lock;
+  $('sprev').innerHTML=L.labs.map((g,i)=>`<button data-i="${i}" style="background:${STD[g]}" class="${L.sel===i?'sel':''}${g!==L.orig[i]||(L.old&&fixes[L.f]&&fixes[L.f][i]===g)?' fixd':''}" ${i===4?'disabled aria-label="Ô tâm, không sửa"':`aria-label="Ô ${i+1}, màu ${CNM[g]}, chạm để sửa"`}></button>`).join('');
+  $('spal').hidden=L.sel<0;
+  $('spal').innerHTML=[...ORD].map(g=>`<button data-g="${g}" style="background:${STD[g]}" aria-label="Màu ${CNM[g]}" aria-pressed="${L.sel>=0&&L.labs[L.sel]===g}"></button>`).join('');
+}
+$('sprev').onclick=e=>{const b=e.target.closest('[data-i]');if(!b||b.disabled)return;const i=+b.dataset.i;SC.lock.sel=SC.lock.sel===i?-1:i;sEdit()};
+$('spal').onclick=e=>{const b=e.target.closest('[data-g]');const L=SC.lock;if(!b||L.sel<0)return;L.labs[L.sel]=b.dataset.g;
+  L.sel=-1;sEdit()};
+$('sok').onclick=()=>{const L=SC.lock;if(!L)return;shots[L.f]=L.cells.map(c=>c.rgb);
+  const fx={};L.labs.forEach((g,i)=>{if(i!==4&&(g!==L.orig[i]||(fixes[L.f]&&fixes[L.f][i]&&L.old)))fx[i]=g});if(Object.keys(fx).length)fixes[L.f]=fx;else delete fixes[L.f];
+  save();SC.lock=null;SC.hist=[];$('sconf').hidden=true;sMinis();
   if(Object.keys(shots).length===6){closeScan();classify();go('chk');return}
   const left=CAP.map(x=>x[0]).filter(f=>!shots[f]);stip(`Còn ${left.length} mặt: ${left.map(f=>CNM[f]).join(', ')}.`)};
-$('sagain').onclick=()=>{SC.lock=null;SC.hist=[];$('sconf').hidden=true;stip(IDLE)};
+$('sagain').onclick=()=>{const L=SC.lock;SC.lock=null;SC.hist=[];$('sconf').hidden=true;
+  if(L&&L.old){delete shots[L.f];delete fixes[L.f];save();sMinis();stip(`Quét lại mặt ${CNM[L.f]}. `+faceTip(L.f))}else stip(IDLE)};
+$('scancel').onclick=()=>{SC.lock=null;SC.hist=[];$('sconf').hidden=true;stip(IDLE)};
 $('sclose').onclick=closeScan;$('sphoto').onclick=closeScan;
 $('scanBtn').onclick=openScan;
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&SC.stream)closeScan()});
