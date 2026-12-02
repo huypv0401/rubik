@@ -138,7 +138,7 @@ input[type=range]{flex:1;height:44px;accent-color:var(--acc)}
 .sconf,.sfail{position:absolute;left:12px;right:12px;bottom:12px;background:#1a1c1f;border-radius:16px;padding:14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 .sgrid{display:grid;grid-template-columns:repeat(3,40px);gap:3px;background:#000;padding:4px;border-radius:8px}
 .sgrid button{width:40px;height:40px;border-radius:5px;border:0;padding:0;cursor:pointer;position:relative}
-.sgrid button:disabled{cursor:default}
+.sgrid button.ctr::before{content:"";position:absolute;inset:13px;border-radius:50%;border:2px solid rgb(0 0 0/.35)}
 .sgrid button.sel{outline:3px solid #ff7a1a;outline-offset:1px;z-index:1}
 .sgrid button.fixd::after{content:"";position:absolute;right:3px;top:3px;width:8px;height:8px;border-radius:50%;background:#141414;border:1.5px solid #fff}
 .spal{display:flex;gap:8px;flex-wrap:wrap}
@@ -1141,7 +1141,11 @@ const scv=$('scv'),vid=$('vid'),tiny=document.createElement('canvas');tiny.width
 const tctx=tiny.getContext('2d',{willReadFrequently:true});
 function hsv([r,g,b]){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;
   if(d){if(mx===r)h=((g-b)/d)%6;else if(mx===g)h=(b-r)/d+2;else h=(r-g)/d+4;h*=60;if(h<0)h+=360}return[h,mx?d/mx:0,mx]}
+/* colours the user corrected by hand in this session: tiles that look the same get that colour */
+const TAUGHT=[];
+function teach(rgb,f){TAUGHT.push({l:lab(rgb),f});if(TAUGHT.length>40)TAUGHT.shift()}
 function guessFace(rgb){const[h,s,v]=hsv(rgb);if(v<.16)return null;
+  if(TAUGHT.length){const q=lab(rgb);let best=null,bd=1e9;for(const t of TAUGHT){const d=d2(q,t.l);if(d<bd){bd=d;best=t.f}}if(bd<12*12)return best}
   let f=s<.3||(s<.42&&v>.78)?'U':h<14||h>=330?'R':h<40?'L':h<72?'D':h<170?'F':h<265?'B':'R';
   /* once both centres of an easily confused pair are known, pick the nearer one */
   const pair=f==='R'||f==='L'?['R','L']:f==='U'||f==='D'?['U','D']:null;
@@ -1216,27 +1220,40 @@ function judge(cells){
   if(SC.hist.length===5&&SC.hist.every(x=>x===key))lockFace(f,cells,false,!!shots[f]);
 }
 function lockFace(f,cells,old,repl){
-  SC.lock={f,cells,old:!!old,repl:!!repl,labs:cells.map(c=>c.f),orig:cells.map(c=>c.f),sel:-1};if(!old)try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}
-  SC.qtext=repl?`Mặt <b>${CNM[f]}</b> đã quét rồi. Thay bằng lần quét mới này không?`:`Mặt <b>${CNM[f]}</b>. ${old?'Chạm vào ô sai để sửa màu, hoặc quét lại.':'Màu giống cube thật chưa? Ô nào sai thì chạm vào để sửa.'}`;
-  $('sok').textContent=old?'Lưu':repl?'Thay thế':'Đúng';$('sagain').textContent=repl?'Giữ bản cũ':'Quét lại';$('scancel').hidden=!old;
+  SC.lock={f,origF:f,cells,old:!!old,labs:cells.map(c=>c.f),orig:cells.map(c=>c.f),man:Array(9).fill(false),sel:-1};
+  if(!old)try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}
   sEdit();$('sconf').hidden=false;stip(old?`Sửa màu mặt ${CNM[f]}.`:'Đã bắt được một mặt.');
 }
-function sEdit(){const L=SC.lock,base=ORD.indexOf(L.f)*9,sus=suspects({f:L.f,labs:L.labs});
-  $('sq').innerHTML=SC.qtext+([...Array(9).keys()].some(i=>sus.bad.has(base+i))?' <span class="sbadtxt">Ô viền đỏ không khớp với các mặt đã quét, có thể sai màu.</span>':'');
-  $('sprev').innerHTML=L.labs.map((g,i)=>`<button data-i="${i}" style="background:${STD[g]}" class="${sus.bad.has(base+i)?'bad ':''}${L.sel===i?'sel':''}${g!==L.orig[i]||(L.old&&fixes[L.f]&&fixes[L.f][i]===g)?' fixd':''}" ${i===4?'disabled aria-label="Ô tâm, không sửa"':`aria-label="Ô ${i+1}, màu ${CNM[g]}, chạm để sửa"`}></button>`).join('');
+function sEdit(){const L=SC.lock;L.f=L.labs[4];const F=L.f,base=ORD.indexOf(F)*9,sus=suspects({f:F,labs:L.labs}),
+    moved=F!==L.origF,repl=!!shots[F]&&!(L.old&&!moved);
+  $('sok').textContent=L.old&&!moved?'Lưu':repl?'Thay thế':'Đúng';
+  $('sagain').textContent=!L.old&&shots[L.origF]&&!moved?'Giữ bản cũ':'Quét lại';$('scancel').hidden=!L.old;
+  const head=repl&&!L.old&&!moved?`Mặt <b>${CNM[F]}</b> đã quét rồi. Thay bằng lần quét mới này không?`:
+    moved?`Đã đổi thành mặt <b>${CNM[F]}</b>.${shots[F]?` Mặt ${CNM[F]} quét trước đó sẽ bị thay.`:''}`:
+    `Mặt <b>${CNM[F]}</b>. ${L.old?'Chạm vào ô sai để sửa màu, hoặc quét lại.':'Màu giống cube thật chưa? Ô nào sai thì chạm vào để sửa.'}`;
+  $('sq').innerHTML=head+' <span class="note" style="color:#bbb">Sửa một ô, các ô cùng màu bị nhận nhầm sẽ đổi theo.</span>'+([...Array(9).keys()].some(i=>sus.bad.has(base+i))?' <span class="sbadtxt">Ô viền đỏ không khớp với các mặt đã quét, có thể sai màu.</span>':'');
+  $('sprev').innerHTML=L.labs.map((g,i)=>`<button data-i="${i}" style="background:${STD[g]}" class="${sus.bad.has(base+i)?'bad ':''}${L.sel===i?'sel':''}${g!==L.orig[i]||L.man[i]||(L.old&&fixes[L.origF]&&fixes[L.origF][i]===g&&i!==4)?' fixd':''}${i===4?' ctr':''}" aria-label="${i===4?'Ô tâm':'Ô '+(i+1)}, màu ${CNM[g]}, chạm để sửa"></button>`).join('');
   $('spal').hidden=L.sel<0;
   $('spal').innerHTML=[...ORD].map(g=>`<button data-g="${g}" style="background:${STD[g]}" aria-label="Màu ${CNM[g]}" aria-pressed="${L.sel>=0&&L.labs[L.sel]===g}"></button>`).join('');
 }
-$('sprev').onclick=e=>{const b=e.target.closest('[data-i]');if(!b||b.disabled)return;const i=+b.dataset.i;SC.lock.sel=SC.lock.sel===i?-1:i;sEdit()};
-$('spal').onclick=e=>{const b=e.target.closest('[data-g]');const L=SC.lock;if(!b||L.sel<0)return;L.labs[L.sel]=b.dataset.g;
+$('sprev').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const i=+b.dataset.i;SC.lock.sel=SC.lock.sel===i?-1:i;sEdit()};
+$('spal').onclick=e=>{const b=e.target.closest('[data-g]');const L=SC.lock;if(!b||L.sel<0)return;
+  const i=L.sel,from=L.labs[i],to=b.dataset.g;if(from===to){L.sel=-1;return sEdit()}
+  L.labs[i]=to;L.man[i]=true;teach(L.cells[i].rgb,to);
+  /* the same misreading usually hits every tile of that colour: change the look-alikes too, but keep tiles that really are the old colour */
+  const e0=lab(L.cells[i].rgb),ref=shots[from]&&from!==L.origF?lab(shots[from][4]):null;
+  L.cells.forEach((c,j)=>{if(j===i||L.man[j]||L.labs[j]!==from)return;const q=lab(c.rgb),de=d2(q,e0);
+    if(de<10*10||(ref&&de<20*20&&de<d2(q,ref)))L.labs[j]=to});
   L.sel=-1;sEdit()};
-$('sok').onclick=()=>{const L=SC.lock;if(!L)return;shots[L.f]=L.cells.map(c=>c.rgb);
-  const fx={};L.labs.forEach((g,i)=>{if(i!==4&&(g!==L.orig[i]||(fixes[L.f]&&fixes[L.f][i]&&L.old)))fx[i]=g});if(Object.keys(fx).length)fixes[L.f]=fx;else delete fixes[L.f];
+$('sok').onclick=()=>{const L=SC.lock;if(!L)return;const F=L.labs[4];
+  if(L.old&&F!==L.origF){delete shots[L.origF];delete fixes[L.origF]}
+  shots[F]=L.cells.map(c=>c.rgb);
+  const fx={};L.labs.forEach((g,i)=>{if(i!==4&&(g!==L.orig[i]||L.man[i]||(L.old&&F===L.origF&&fixes[F]&&fixes[F][i])))fx[i]=g});if(Object.keys(fx).length)fixes[F]=fx;else delete fixes[F];
   save();SC.lock=null;SC.hist=[];$('sconf').hidden=true;sMinis();
   if(Object.keys(shots).length===6){if(!$('swarn').textContent){closeScan();classify();go('chk')}else stip('Đủ 6 mặt nhưng có mặt viền đỏ. Kiểm tra lại, hoặc bấm Xong để sang bước sửa màu.');return}
   const left=CAP.map(x=>x[0]).filter(f=>!shots[f]);stip(`Còn ${left.length} mặt: ${left.map(f=>CNM[f]).join(', ')}.`)};
 $('sagain').onclick=()=>{const L=SC.lock;SC.lock=null;SC.hist=[];$('sconf').hidden=true;
-  if(L&&L.repl){SC.ignore=L.f;stip(`Đã giữ bản cũ của mặt ${CNM[L.f]}.`)}else if(L&&L.old){delete shots[L.f];delete fixes[L.f];save();sMinis();stip(`Quét lại mặt ${CNM[L.f]}. `+faceTip(L.f))}else stip(IDLE)};
+  if(L&&!L.old&&shots[L.origF]&&L.labs[4]===L.origF){SC.ignore=L.origF;stip(`Đã giữ bản cũ của mặt ${CNM[L.f]}.`)}else if(L&&L.old){delete shots[L.origF];delete fixes[L.origF];save();sMinis();stip(`Quét lại mặt ${CNM[L.origF]}. `+faceTip(L.origF))}else stip(IDLE)};
 $('scancel').onclick=()=>{SC.lock=null;SC.hist=[];$('sconf').hidden=true;stip(IDLE)};
 $('sclose').onclick=closeScan;$('snext').onclick=()=>{closeScan();classify();go('chk')};$('sphoto').onclick=closeScan;
 $('scanBtn').onclick=openScan;
