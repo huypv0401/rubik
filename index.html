@@ -518,10 +518,8 @@ function classify(){
   for(const f of ORD)if(shots[f])for(const[i,g]of Object.entries(fixes[f]||{})){if(+i===4)continue;done[f+i]=1;cap[g]--;state[ORD.indexOf(f)*9+ +i]=g}
   for(const[,f,i,g]of pairs){const key=f+i;if(done[key]||cap[g]<=0)continue;done[key]=1;cap[g]--;state[ORD.indexOf(f)*9+i]=g}
   for(const f of ORD)state[ORD.indexOf(f)*9+4]=f;
-  // display colours: nearest standard colour, each used once
-  const sl={};for(const f of ORD)sl[f]=lab(hexRgb(STD[f]));
-  const pp=[];for(const f of ORD)for(const g of ORD)pp.push([d2(cen[f],sl[g]),f,g]);pp.sort((a,b)=>a[0]-b[0]);
-  const uf={},ug={};for(const[,f,g]of pp){if(uf[f]||ug[g])continue;uf[f]=ug[g]=1;col[f]=STD[g]}
+  // faces are named by the standard colour scheme, so always draw them in those colours
+  col={...STD};
   save();
 }
 function hexRgb(h){return[1,3,5].map(i=>parseInt(h.slice(i,i+2),16))}
@@ -1257,7 +1255,7 @@ function sEdit(){const L=SC.lock;L.f=L.labs[4];const F=L.f,base=ORD.indexOf(F)*9
     moved?`Đã đổi thành mặt <b>${CNM[F]}</b>.${shots[F]?` Mặt ${CNM[F]} quét trước đó sẽ bị thay.`:''}`:
     `Mặt <b>${CNM[F]}</b>. ${L.old?'Chạm vào ô sai để sửa màu, hoặc quét lại.':'Màu giống cube thật chưa? Ô nào sai thì chạm vào để sửa.'}`;
   $('sq').innerHTML=head+' <span class="note" style="color:#bbb">Sửa một ô, các ô cùng màu bị nhận nhầm sẽ đổi theo.</span>'+([...Array(9).keys()].some(i=>sus.bad.has(base+i))?' <span class="sbadtxt">Ô viền đỏ không khớp với các mặt đã quét, có thể sai màu.</span>':'');
-  $('sprev').innerHTML=L.labs.map((g,i)=>`<button data-i="${i}" style="background:${STD[g]}" class="${sus.bad.has(base+i)?'bad ':''}${L.sel===i?'sel':''}${g!==L.orig[i]||L.man[i]||(L.old&&fixes[L.origF]&&fixes[L.origF][i]===g&&i!==4)?' fixd':''}${i===4?' ctr':''}" aria-label="${i===4?'Ô tâm':'Ô '+(i+1)}, màu ${CNM[g]}, chạm để sửa"></button>`).join('');
+  $('sprev').innerHTML=L.labs.map((g,i)=>`<button data-i="${i}" style="background:${STD[g]}" class="${sus.bad.has(base+i)?'bad ':''}${L.sel===i?'sel':''}${g!==L.orig[i]||L.man[i]?' fixd':''}${i===4?' ctr':''}" aria-label="${i===4?'Ô tâm':'Ô '+(i+1)}, màu ${CNM[g]}, chạm để sửa"></button>`).join('');
   $('spal').hidden=L.sel<0;
   $('spal').innerHTML=[...ORD].map(g=>`<button data-g="${g}" style="background:${STD[g]}" aria-label="Màu ${CNM[g]}" aria-pressed="${L.sel>=0&&L.labs[L.sel]===g}"></button>`).join('');
 }
@@ -1273,7 +1271,8 @@ $('spal').onclick=e=>{const b=e.target.closest('[data-g]');const L=SC.lock;if(!b
 $('sok').onclick=()=>{const L=SC.lock;if(!L)return;const F=L.labs[4];
   if(L.old&&F!==L.origF){delete shots[L.origF];delete fixes[L.origF]}
   shots[F]=L.cells.map(c=>c.rgb);
-  const fx={};L.labs.forEach((g,i)=>{if(i!==4&&(g!==L.orig[i]||L.man[i]||(L.old&&F===L.origF&&fixes[F]&&fixes[F][i])))fx[i]=g});if(Object.keys(fx).length)fixes[F]=fx;else delete fixes[F];
+  /* what the user confirmed is what the cube is: keep all 9 colours as shown */
+  const fx={};L.labs.forEach((g,i)=>{if(i!==4)fx[i]=g});fixes[F]=fx;
   save();SC.lock=null;SC.hist=[];$('sconf').hidden=true;sMinis();
   if(Object.keys(shots).length===6){if(!$('swarn').textContent){closeScan();classify();go('chk')}else stip('Đủ 6 mặt nhưng có mặt viền đỏ. Kiểm tra lại, hoặc bấm Xong để sang bước sửa màu.');return}
   const left=CAP.map(x=>x[0]).filter(f=>!shots[f]);stip(`Còn ${left.length} mặt: ${left.map(f=>CNM[f]).join(', ')}.`)};
