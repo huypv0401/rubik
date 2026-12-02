@@ -49,6 +49,10 @@ main{max-width:1240px;margin:0 auto;padding:clamp(18px,3vw,40px) max(5vw,16px)}
 .nf.hot{outline-color:var(--acc)}
 .net button{border:0;border-radius:3px;padding:0;cursor:pointer;min-height:0}
 .net button:disabled{cursor:default}
+.net button.bad{box-shadow:inset 0 0 0 3px #ff3b3b,inset 0 0 0 4px #fff}
+.net button.sug{outline:3px dashed var(--ink);outline-offset:-3px}
+.sgb{display:block;text-align:left;height:auto;min-height:44px;padding:10px 14px;line-height:1.6;margin-top:6px;width:100%}
+.sgb i{display:inline-block;width:16px;height:16px;border-radius:4px;vertical-align:-3px;margin:0 3px;border:1px solid rgb(0 0 0/.3)}
 .pal{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
 .pal button{width:44px;height:44px;border-radius:10px;border:3px solid var(--line);cursor:pointer}
 .pal button[aria-pressed=true]{border-color:var(--ink);transform:scale(1.08)}
@@ -204,6 +208,7 @@ input[type=range]{flex:1;height:44px;accent-color:var(--acc)}
         <h2>Kiểm tra trước khi giải</h2>
         <p class="lead">Đỏ và cam hay bị nhầm nhất. So sánh sơ đồ với cube thật, sửa những ô sai.</p>
         <div id="vmsg" class="msg"></div>
+        <div id="vsug"></div>
         <div class="row">
           <button class="btn go" id="doSolve">Giải cube này</button>
           <button class="btn alt" id="scr">Xáo ngẫu nhiên (thử)</button>
@@ -667,9 +672,9 @@ const V1=CubeView($('iso1'),'Hình cube hiện tại'),V2=CubeView($('iso2'),'Cu
 
 /* ---------- net ---------- */
 const POS={U:[2,1],L:[1,2],F:[2,2],R:[3,2],B:[4,2],D:[2,3]};
-function net(el,s,edit,hot,pal=col){
+function net(el,s,edit,hot,pal=col,mark){
   el.innerHTML=[...ORD].map(f=>`<div class="nf${hot===f?' hot':''}" style="grid-column:${POS[f][0]};grid-row:${POS[f][1]}" aria-label="Mặt ${NAME[f]}">`+
-    Array.from({length:9},(_,i)=>{const j=ORD.indexOf(f)*9+i;return`<button data-i="${j}" style="background:${pal[s[j]]}" ${!edit||i===4?'disabled':''} aria-label="Mặt ${NAME[f]} ô ${i+1}"></button>`}).join('')+'</div>').join('');
+    Array.from({length:9},(_,i)=>{const j=ORD.indexOf(f)*9+i;return`<button data-i="${j}" style="background:${pal[s[j]]}"${mark?` class="${mark.bad.has(j)?'bad ':''}${mark.sug.has(j)?'sug':''}"`:''} ${!edit||i===4?'disabled':''} aria-label="Mặt ${NAME[f]} ô ${i+1}"></button>`}).join('')+'</div>').join('');
 }
 
 /* ---------- step 1 ---------- */
@@ -713,14 +718,34 @@ $('cancel').onclick=()=>$('sheet').classList.remove('on');
 window.addEventListener('resize',()=>{if($('sheet').classList.contains('on'))sizeBox(true)});
 
 /* ---------- step 2 ---------- */
+/* which tiles belong to impossible or duplicated pieces */
+function badCells(s){const bad=new Set(),seen={},mark=g=>g.forEach(i=>bad.add(i)),add=(k,g)=>(seen[k]=seen[k]||[]).push(g);
+  for(const g of CF){const c=g.map(i=>s[i]),o=c.findIndex(x=>x==='U'||x==='D');if(o<0||!CC.includes(c[o]+c[(o+1)%3]+c[(o+2)%3]))mark(g);else add('c'+[...c].sort().join(''),g)}
+  for(const g of EF){const c=g.map(i=>s[i]);if(!EC.includes(c[0]+c[1])&&!EC.includes(c[1]+c[0]))mark(g);else add('e'+[...c].sort().join(''),g)}
+  for(const k in seen)if(seen[k].length>1)seen[k].forEach(mark);return bad}
+/* smallest fixes that make the cube valid: one tile (colour counts off) or two tiles swapped */
+function suggestFix(s,bad){const out=[],cnt={};s.forEach(c=>cnt[c]=(cnt[c]||0)+1);
+  const over=[...ORD].filter(c=>cnt[c]>9),under=[...ORD].filter(c=>cnt[c]<9);
+  if(over.length===1&&under.length===1){for(let i=0;i<54;i++)if(i%9!==4&&s[i]===over[0]){const t=s.slice();t[i]=under[0];if(!validate(t))out.push([[i,under[0]]])}}
+  else if(!over.length){const seen=new Set();for(const a of bad){if(a%9===4)continue;for(let b=0;b<54;b++){if(b%9===4||b===a||s[b]===s[a])continue;
+    const key=Math.min(a,b)+'-'+Math.max(a,b);if(seen.has(key))continue;seen.add(key);const t=s.slice();t[a]=s[b];t[b]=s[a];if(!validate(t))out.push([[a,s[b]],[b,s[a]]])}}}
+  return out.slice(0,3)}
+const cellName=j=>`ô ${j%9+1} mặt ${NAME[ORD[j/9|0]]}`;
+let SUG=[];
 function check(){
-  net($('net'),state,true);V1.set(state.join(''));
+  const err=validate(state),bad=err?badCells(state):new Set();SUG=err?suggestFix(state,bad):[];
+  const sug=new Set(SUG.flat().map(x=>x[0]));
+  net($('net'),state,true,null,col,{bad,sug});V1.set(state.join(''));
   $('pal').innerHTML=[...ORD].map(f=>`<button data-p="${f}" style="background:${col[f]}" aria-pressed="${paint===f}" aria-label="Màu mặt ${NAME[f]}"></button>`).join('');
-  const err=validate(state),m=$('vmsg');m.className='msg '+(err?'bad':'ok');
-  m.textContent=err||(state.join('')===SOLVED?'Cube đang ở trạng thái đã giải.':'Trạng thái hợp lệ. Sẵn sàng giải.');
+  const m=$('vmsg');m.className='msg '+(err?'bad':'ok');
+  m.innerHTML=!err?(state.join('')===SOLVED?'Cube đang ở trạng thái đã giải.':'Trạng thái hợp lệ. Sẵn sàng giải.'):
+    err+(bad.size?' <b>Các ô viền đỏ</b> thuộc mảnh bị sai, một trong số đó nhận nhầm màu.':' Máy không chỉ ra được ô cụ thể: có thể hai ô bị tráo màu, hoặc cube đã bị tháo lắp sai. Thử quét lại từng mặt.');
+  $('vsug').innerHTML=SUG.length?`<p class="note" style="margin:10px 0 6px">${SUG.length===1?'Gợi ý sửa (ô viền nét đứt):':'Có vài cách sửa, chọn cách khớp với cube thật:'}</p>`+
+    SUG.map((fx,n)=>`<button class="btn alt sgb" data-s="${n}">${fx.map(([j,c])=>`Đổi ${cellName(j)}: <i style="background:${col[state[j]]}"></i>→<i style="background:${col[c]}"></i> ${cn(c)}`).join('<br>')}</button>`).join(''):'';
   $('doSolve').disabled=!!err||state.join('')===SOLVED;
 }
 $('pal').onclick=e=>{const b=e.target.closest('[data-p]');if(b){paint=b.dataset.p;check()}};
+$('vsug').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;for(const[j,c]of SUG[+b.dataset.s])state[j]=c;save();check()};
 $('net').onclick=e=>{const b=e.target.closest('[data-i]');if(!b||b.disabled)return;state[+b.dataset.i]=paint;save();check()};
 $('toChk').onclick=()=>{classify();go('chk')};
 $('manual').onclick=()=>go('chk');
