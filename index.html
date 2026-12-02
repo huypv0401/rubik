@@ -124,6 +124,7 @@ input[type=range]{flex:1;height:44px;accent-color:var(--acc)}
 .cap{font-size:clamp(18px,2.4vw,22px);line-height:1.4;font-weight:600;background:var(--card);border-radius:16px;padding:14px 16px;margin:12px 0 4px;min-height:3.4em;border-left:5px solid var(--acc)}
 #iso4{max-width:min(420px,94vw);aspect-ratio:1.22}
 .cl2{gap:12px}
+.cmove{margin:6px 0 0;font-weight:700;color:var(--acc);font-size:16px;min-height:1.4em}
 .fpad{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;max-width:420px;margin:0 auto}
 .fpad button{height:52px;border-radius:12px;border:2px solid rgb(0 0 0/.25);cursor:pointer;display:grid;place-items:center;padding:0}
 .fpad button svg{width:28px;height:28px}
@@ -309,6 +310,7 @@ input[type=range]{flex:1;height:44px;accent-color:var(--acc)}
       <div class="ltop"><button class="btn alt" id="cback" aria-label="Về danh sách bài">‹ Bài học</button><h2 id="lt" style="margin:0"></h2></div>
       <div class="seg" id="cmode" role="group" aria-label="Cách học" style="margin-top:12px"></div>
       <p class="cap" id="ccap" aria-live="polite"></p>
+      <p class="cmove" id="cmove" aria-live="polite"></p>
       <div class="two cl2">
         <div><div class="iso" id="iso4"></div></div>
         <div>
@@ -981,7 +983,7 @@ function planDaisy(s0,keep){
   return{ops,end:s};
 }
 /* lesson 2 planner: daisy → white cross */
-function planCross(s0){
+function planCross(s0,show=true){
   let s=s0;const ops=[],P=o=>{ops.push(o);for(const m of opMoves(s,o))s=ap(s,m)},say=t=>P({t:'say',text:t});
   if(!crossDone(s)&&ctr(s,'U')!==YE){say('Lật khối cho tâm vàng lên trên.');P({t:'up',c:YE})}
   for(let g=0;g<12&&!crossDone(s);g++){
@@ -1000,9 +1002,9 @@ function planCross(s0){
     say(`Giờ xoay mặt ${CNM[col]} 2 lần. Ô trắng sẽ xuống đáy.`);P({t:'turn',c:col,q:2});
   }
   P({t:'glow',pieces:null});
-  say('Giờ lật khối lên xem nào!');P({t:'up',c:WH});
+  if(show){say('Giờ lật khối lên xem nào!');P({t:'up',c:WH});
   say('Dấu cộng trắng đây rồi! Màu bên cạnh khớp với tâm.');
-  say('Giờ lật lại cho mặt trắng ở dưới như cũ nhé.');P({t:'up',c:YE,f:'F'});
+  say('Giờ lật lại cho mặt trắng ở dưới như cũ nhé.');P({t:'up',c:YE,f:'F'})}
   return{ops,end:s};
 }
 const turnsOf=ops=>ops.filter(o=>o.t==='turn').length;
@@ -1016,6 +1018,132 @@ function setupL1(mode){let best=null;
 function setupL2(){let best=null;
   for(let i=0;i<40;i++){let s=apAll(SOLVED,rscr());s=yUp(planDaisy(s).end);s=yUp(s);if(crossDone(s))continue;const n=turnsOf(planCross(s).ops);
     if(!best||Math.abs(n-7)<best.d)best={s,d:Math.abs(n-7)}}return best.s}
+
+/* lessons 3–9: first layer corners, middle layer, yellow cross, yellow face, yellow corners, yellow edges, full solve */
+const SHORT={R:'phải lên',"R'":'phải xuống',R2:'phải 2 lần',L:'trái xuống',"L'":'trái lên',L2:'trái 2 lần',U:'trên sang trái',"U'":'trên sang phải',U2:'trên 2 lần',
+  D:'dưới sang phải',"D'":'dưới sang trái',D2:'dưới 2 lần',F:'trước xoay phải',"F'":'trước xoay trái',F2:'trước 2 lần',B:'sau xoay trái',"B'":'sau xoay phải',B2:'sau 2 lần'};
+const WORD={R:'Mặt phải xoay lên',"R'":'Mặt phải xoay xuống',R2:'Mặt phải xoay 2 lần',L:'Mặt trái xoay xuống',"L'":'Mặt trái xoay lên',L2:'Mặt trái xoay 2 lần',
+  U:'Mặt trên xoay sang trái',"U'":'Mặt trên xoay sang phải',U2:'Mặt trên xoay 2 lần',D:'Mặt dưới xoay sang phải',"D'":'Mặt dưới xoay sang trái',D2:'Mặt dưới xoay 2 lần',
+  F:'Mặt trước xoay theo chiều kim đồng hồ',"F'":'Mặt trước xoay ngược chiều kim đồng hồ',F2:'Mặt trước xoay 2 lần',
+  B:'Mặt sau xoay sang trái (nhìn từ trước)',"B'":'Mặt sau xoay sang phải (nhìn từ trước)',B2:'Mặt sau xoay 2 lần'};
+const ALG={sexy:"R U R' U'",right:"U R U' R' U' F' U F",left:"U' L' U L U F U' F'",cross:"F R U R' U' F'",sune:"R U R' U R U2 R'",
+  aperm:"R' F R' B2 R F' R' B2 R2",uperm:"R U' R U R U R U' R' U' R2"};
+const algWords=a=>a.split(' ').map(m=>SHORT[m]).join(', ');
+const algCap=a=>`${a.replace(/'/g,'′')}  (${a.split(' ').map(m=>SHORT[m]).join(' · ')})`;
+const pieceOK=(s,g)=>g.every(i=>s[i]===ctr(s,flc(i)));
+const has=(s,g,c)=>g.some(i=>s[i]===c);
+const layer1Done=s=>crossDone(s)&&CF.filter(g=>has(s,g,WH)).every(g=>pieceOK(s,g));
+const layer2Done=s=>layer1Done(s)&&EF.filter(g=>!has(s,g,WH)&&!has(s,g,YE)).every(g=>pieceOK(s,g));
+const yTop=(s,ks)=>{const b=ORD.indexOf(faceOf(s,YE))*9;return ks.every(k=>s[b+k]===YE)};
+const yCrossDone=s=>layer2Done(s)&&yTop(s,[1,3,5,7]);
+const yFaceDone=s=>layer2Done(s)&&yTop(s,[0,1,2,3,5,6,7,8]);
+const yCornersDone=s=>yFaceDone(s)&&CF.every(g=>pieceOK(s,g));
+const allDone=s=>CF.every(g=>pieceOK(s,g))&&EF.every(g=>pieceOK(s,g));
+function mk(s0){const K={s:s0,ops:[]};
+  K.P=o=>{K.ops.push(o);for(const m of opMoves(K.s,o))K.s=ap(K.s,m)};
+  K.say=(t,cap)=>K.P({t:'say',text:t,cap});
+  K.alg=a=>{for(const m of a.split(' '))K.P({t:'turn',c:ctr(K.s,m[0]),q:m.endsWith('2')?2:m.endsWith("'")?3:1,a:1})};
+  K.yUp=()=>{if(ctr(K.s,'U')!==YE){K.say('Lật khối cho mặt vàng lên trên, mặt trắng xuống dưới.');K.P({t:'up',c:YE,f:'F'})}};
+  K.uTo=(test,text)=>{let t=K.s,k=0;while(!test(t)&&k<3){t=ap(t,'U');k++}if(k&&test(t)){if(text)K.say(text);K.P({t:'turn',c:YE,q:k})}return test(K.s)};
+  K.frontWhere=test=>{for(const c of['F','R','B','L']){const t=apAll(K.s,orient(K.s,YE,c));if(test(t)){if(ctr(K.s,'F')!==c)K.P({t:'front',c});return true}}return false};
+  K.end=()=>({ops:K.ops,end:K.s});return K}
+const same=(s,g,cols)=>g.map(i=>s[i]).sort().join('')===[...cols].sort().join('');
+const SIDES=['F','R','B','L'];
+
+/* lesson 3: white corners, white face down */
+function planCorners(s0){const K=mk(s0);K.yUp();
+  for(let guard=0;guard<14&&!layer1Done(K.s);guard++){const s=K.s;
+    const todo=CF.filter(g=>has(s,g,WH)&&!pieceOK(s,g));if(!todo.length)break;
+    const top=todo.find(g=>CF.indexOf(g)<4)||todo.find(g=>CF.indexOf(g)<4);
+    const g=top||todo.sort((a,b)=>SIDES.indexOf(a.map(i=>s[i]).find(c=>c!==WH))-SIDES.indexOf(b.map(i=>s[i]).find(c=>c!==WH)))[0];
+    const cols=g.map(i=>s[i]),[a,b]=cols.filter(c=>c!==WH),nm=`trắng–${CNM[a]}–${CNM[b]}`;
+    K.P({t:'glow',pieces:[cols,[a],[b]]});
+    if(!top){
+      K.say(`Góc ${nm} đang kẹt ở tầng dưới, sai chỗ hoặc bị xoay ngược.`);
+      K.say('Mình xoay khối cho góc đó ở phía trước bên phải.');K.frontWhere(t=>same(t,CF[4],cols));
+      K.say(`Làm công thức một lần để đưa nó lên trên: ${algWords(ALG.sexy)}.`,`Làm 1 lần: ${algCap(ALG.sexy)}`);K.alg(ALG.sexy);continue}
+    K.say(`Con tìm góc ${nm}. Chỗ của nó ở tầng dưới, giữa tâm ${CNM[a]} và tâm ${CNM[b]}.`);
+    K.say('Mình xoay khối cho chỗ đó ở phía trước bên phải.');
+    K.frontWhere(t=>(ctr(t,'F')===a&&ctr(t,'R')===b)||(ctr(t,'F')===b&&ctr(t,'R')===a));
+    K.uTo(t=>same(t,CF[0],cols),'Xoay mặt vàng cho góc nằm ngay phía trên chỗ của nó.');
+    let t=K.s,n=0;while(!pieceOK(t,CF[4])&&n<6){t=ALG.sexy.split(' ').reduce(ap,t);n++}
+    K.say(`Giờ làm công thức ${n} lần, đến khi góc vào đúng chỗ: ${algWords(ALG.sexy)}.`,`Làm ${n} lần: ${algCap(ALG.sexy)}`);
+    for(let i=0;i<n;i++){if(n>1)K.say(`Lần ${i+1}.`);K.alg(ALG.sexy)}
+    K.say(`Xong góc ${nm}!`)}
+  K.P({t:'glow',pieces:null});return K.end()}
+
+/* lesson 4: middle layer edges */
+function planMid(s0){const K=mk(s0);K.yUp();
+  for(let guard=0;guard<14&&!layer2Done(K.s);guard++){const s=K.s;
+    const tops=[0,1,2,3].filter(e=>!has(s,EF[e],YE)).sort((x,y)=>SIDES.indexOf(s[EF[x][1]])-SIDES.indexOf(s[EF[y][1]]));
+    if(tops.length){const[ta,tb]=EF[tops[0]],tc=s[ta],sc=s[tb];K.P({t:'glow',pieces:[[tc,sc],[sc]]});
+      K.say(`Con tìm cạnh ${CNM[sc]}–${CNM[tc]} ở tầng trên, cạnh này không có màu vàng.`);
+      K.say(`Mình xoay khối cho tâm ${CNM[sc]} ra phía trước.`);K.P({t:'front',c:sc});
+      K.uTo(t=>t[19]===sc&&t[7]===tc,`Xoay mặt vàng cho cạnh nằm ngay trên tâm ${CNM[sc]}, thành hình chữ T ngược.`);
+      const right=tc===ctr(K.s,'R'),A=right?ALG.right:ALG.left;
+      K.say(`Màu trên của cạnh là ${CNM[tc]}, giống tâm bên ${right?'phải':'trái'}. Làm công thức sang ${right?'phải':'trái'}: ${algWords(A)}.`,`Sang ${right?'phải':'trái'}: ${algCap(A)}`);
+      K.alg(A);K.say('Xong một cạnh!');continue}
+    const bad=[8,9,10,11].map(e=>EF[e]).find(g=>!pieceOK(s,g));if(!bad)break;const cols=bad.map(i=>s[i]);
+    K.P({t:'glow',pieces:[cols]});
+    K.say(`Cạnh ${CNM[cols[0]]}–${CNM[cols[1]]} nằm ở tầng giữa nhưng sai chỗ hoặc bị lật.`);
+    K.say('Mình xoay khối cho nó ở phía trước bên phải.');K.frontWhere(t=>same(t,EF[8],cols));
+    K.say(`Làm công thức sang phải một lần để đẩy nó lên tầng trên: ${algWords(ALG.right)}.`,`Đẩy lên: ${algCap(ALG.right)}`);K.alg(ALG.right)}
+  K.P({t:'glow',pieces:null});return K.end()}
+
+/* lesson 5: yellow cross */
+function planYCross(s0){const K=mk(s0);K.yUp();
+  for(let guard=0;guard<4&&!yTop(K.s,[1,3,5,7]);guard++){const s=K.s,y=[1,3,5,7].filter(k=>s[k]===YE);
+    if(y.length===0)K.say('Trên mặt vàng mới chỉ có chấm vàng ở giữa. Làm công thức một lần.');
+    else if((s[3]===YE&&s[5]===YE)||(s[1]===YE&&s[7]===YE)){K.say('Trên mặt vàng có một đường thẳng.');K.uTo(t=>t[3]===YE&&t[5]===YE,'Xoay mặt vàng cho đường thẳng nằm ngang.')}
+    else{K.say('Trên mặt vàng có hình chữ L.');K.uTo(t=>t[1]===YE&&t[3]===YE,'Xoay mặt vàng cho chữ L nằm ở góc sau bên trái, như kim đồng hồ chỉ 9 giờ và 12 giờ.')}
+    K.say(`Làm công thức: ${algWords(ALG.cross)}.`,algCap(ALG.cross));K.alg(ALG.cross)}
+  return K.end()}
+
+/* lesson 6: yellow face (Sune) */
+function planYFace(s0){const K=mk(s0);K.yUp();
+  for(let guard=0;guard<5&&!yTop(K.s,[0,2,6,8]);guard++){const s=K.s,n=[0,2,6,8].filter(k=>s[k]===YE).length;
+    if(n===1){K.say('Mặt vàng có 1 góc vàng, trông như con cá.');K.uTo(t=>t[6]===YE,'Xoay mặt vàng cho góc vàng đó nằm ở phía trước bên trái.')}
+    else if(n===0){K.say('Mặt vàng chưa có góc vàng nào.');K.uTo(t=>t[38]===YE,'Xoay mặt vàng cho góc trước bên trái có ô vàng quay sang mặt trái.')}
+    else{K.say(`Mặt vàng có ${n} góc vàng.`);K.uTo(t=>t[18]===YE,'Xoay mặt vàng cho góc trước bên trái có ô vàng quay ra phía trước.')}
+    K.say(`Làm công thức: ${algWords(ALG.sune)}.`,algCap(ALG.sune));K.alg(ALG.sune)}
+  return K.end()}
+
+/* lesson 7: put yellow corners in place */
+const cornersRel=s=>[0,1,2,3].some(k=>{let t=s;for(let i=0;i<k;i++)t=ap(t,'U');return CF.every(g=>pieceOK(t,g))});
+function planYCorners(s0){const K=mk(s0);K.yUp();
+  for(let guard=0;guard<4&&!cornersRel(K.s);guard++){
+    const head=c=>{const b=ORD.indexOf(faceOf(K.s,c))*9;return K.s[b]===K.s[b+2]};
+    const hc=SIDES.map(f=>ctr(K.s,f)).find(head);
+    if(hc){K.P({t:'glow',pieces:null});K.say(`Mặt ${CNM[hc]} có 2 góc trên cùng màu, giống 2 đèn pha.`);K.say('Mình xoay khối cho mặt có đèn pha ở phía sau.');
+      const opp={F:'B',B:'F',R:'L',L:'R'}[faceOf(K.s,hc)];K.P({t:'front',c:ctr(K.s,opp)})}
+    else K.say('Chưa có mặt nào có 2 góc trên cùng màu. Làm công thức một lần, đèn pha sẽ xuất hiện.');
+    K.say(`Làm công thức: ${algWords(ALG.aperm)}.`,algCap(ALG.aperm));K.alg(ALG.aperm)}
+  if(!CF.every(g=>pieceOK(K.s,g)))K.uTo(t=>CF.every(g=>pieceOK(t,g)),'Các góc vàng đã đúng thứ tự. Xoay mặt vàng cho chúng về đúng chỗ.');
+  return K.end()}
+
+/* lesson 8: put yellow edges in place */
+function planYEdges(s0){const K=mk(s0);K.yUp();
+  if(!CF.every(g=>pieceOK(K.s,g)))K.uTo(t=>CF.every(g=>pieceOK(t,g)),'Xoay mặt vàng cho các góc về đúng chỗ trước.');
+  for(let guard=0;guard<4&&!allDone(K.s);guard++){
+    const bar=SIDES.map(f=>ctr(K.s,f)).find(c=>{const b=ORD.indexOf(faceOf(K.s,c))*9;return K.s[b]===c&&K.s[b+1]===c&&K.s[b+2]===c});
+    if(bar){K.say(`Mặt ${CNM[bar]} đã đúng cả hàng trên.`);K.say('Mình xoay khối cho mặt đó ở phía sau.');
+      const opp={F:'B',B:'F',R:'L',L:'R'}[faceOf(K.s,bar)];K.P({t:'front',c:ctr(K.s,opp)})}
+    else K.say('Chưa có mặt nào đúng cả hàng trên. Làm công thức một lần từ phía nào cũng được.');
+    K.say(`Làm công thức: ${algWords(ALG.uperm)}.`,algCap(ALG.uperm));K.alg(ALG.uperm)}
+  return K.end()}
+
+const STAGES=[{done:crossDone,plan:s=>planCross(s,false)},{done:layer1Done,plan:planCorners},{done:layer2Done,plan:planMid},
+  {done:yCrossDone,plan:planYCross},{done:yFaceDone,plan:planYFace},{done:yCornersDone,plan:planYCorners},{done:allDone,plan:planYEdges}];
+/* plan up to stage k (2 = cross … 8 = solved), redoing earlier stages only if they were broken */
+const planTo=k=>s0=>{let s=s0;const ops=[];for(let i=0;i<=k-2;i++){if(STAGES[i].done(s))continue;const r=STAGES[i].plan(s);ops.push(...r.ops);s=r.end}return{ops,end:s}};
+function setupStage(k,lo,hi){let best=null;
+  for(let i=0;i<30;i++){let s=yUp(apAll(SOLVED,rscr()));s=yUp(planTo(k-1)(s).end);if(STAGES[k-2].done(s))continue;
+    const n=turnsOf(STAGES[k-2].plan(s).ops),sc=n<lo?lo-n:n>hi?n-hi:0;if(!best||sc<best.sc)best={s,sc};if(!sc)break}
+  return best?best.s:yUp(apAll(SOLVED,rscr()))}
+const maskPieces=f=>s=>{const o=new Set(CENTERS);for(const g of[...CF,...EF])if(f(s,g))g.forEach(i=>o.add(i));return o};
+const maskWhite=maskPieces((s,g)=>has(s,g,WH)),maskNoYellow=maskPieces((s,g)=>!has(s,g,YE));
+const maskYellowTop=s=>{const o=maskNoYellow(s);[...s].forEach((c,i)=>{if(c===YE)o.add(i)});return o};
+const maskNoTopEdges=maskPieces((s,g)=>g.length===3||!has(s,g,YE));
 
 /* speech */
 const SP={on:true,slow:true,voice:null};
@@ -1043,22 +1171,22 @@ let prog={};try{prog=JSON.parse(localStorage.getItem('rubik-course')||'{}')||{}}
 const progSave=()=>{try{localStorage.setItem('rubik-course',JSON.stringify(prog))}catch(e){}};
 const V4=CubeView($('iso4'),'Khối Rubik của bài học',1,{slow:1.5,onInput:m=>userMove(m),onTap:i=>tapSticker(i)});
 const arrowStr=()=>CS.arrowOp?faceOf(CS.st,CS.arrowOp.c)+SUF[CS.arrowOp.q]:null;
-const cshow=()=>{V4.set(CS.st,arrowStr(),STD);padMark()};
+const cshow=()=>{V4.set(CS.st,arrowStr(),STD);padMark();const o=CS.arrowOp;$('cmove').textContent=o?`${WORD[faceOf(CS.st,o.c)+SUF[o.q]]} · mặt ${CNM[o.c]}`:''};
 const chk=r=>{if(r!==CS.run)throw new Abort()};
 async function gate(r){while(CS.paused){await new Promise(res=>CS.resume=res);chk(r)}}
 function caption(t){CS.last=t;$('ccap').textContent=t}
-async function say(r,t){chk(r);await gate(r);caption(t);await speak(t);chk(r);await new Promise(res=>setTimeout(res,250));chk(r)}
+async function say(r,t,cap){chk(r);await gate(r);caption(cap||t);CS.lastSpeak=t;await speak(t);chk(r);await new Promise(res=>setTimeout(res,250));chk(r)}
 async function anim(r,m){chk(r);CS.lock=true;await V4.idle();const from=CS.st;CS.st=ap(from,m);V4.play(from,m,CS.st,arrowStr(),STD);await V4.idle();CS.lock=false;padMark();chk(r)}
 const PRAISE=['Đúng rồi!','Giỏi lắm!','Tuyệt vời!','Chính xác!'];
 function expectTurn(r,op){chk(r);
-  return new Promise(res=>{CS.exp={op,acc:0,res:()=>{CS.exp=null;CS.arrowOp=null;padMark();res()}};CS.arrowOp=op;cshow()}).then(async()=>{chk(r);await V4.idle();cshow();caption(PRAISE[Math.random()*4|0]);await speak(CS.last);chk(r)})}
+  return new Promise(res=>{CS.exp={op,acc:0,res:()=>{CS.exp=null;CS.arrowOp=null;padMark();res()}};CS.arrowOp=op;cshow()}).then(async()=>{chk(r);await V4.idle();cshow();if(op.a)return;const p=PRAISE[Math.random()*4|0];caption(p);await speak(p);chk(r)})}
 async function doOp(r,o,mode){
-  if(o.t==='say')return say(r,o.text);
+  if(o.t==='say')return say(r,o.text,o.cap);
   if(o.t==='glow'){V4.setGlow(o.pieces?s=>pieceIdx(s,o.pieces):null);return}
   if(o.t==='front'||o.t==='up'){await gate(r);for(const m of opMoves(CS.st,o))await anim(r,m);return}
   if(o.t==='turn'){await gate(r);
     if(mode==='together')return expectTurn(r,o);
-    CS.arrowOp=o;cshow();await new Promise(res=>setTimeout(res,900));chk(r);
+    CS.arrowOp=o;cshow();await new Promise(res=>setTimeout(res,o.a?450:900));chk(r);
     const m=opMoves(CS.st,o)[0];CS.arrowOp=null;await anim(r,m);cshow();await new Promise(res=>setTimeout(res,300));chk(r)}
 }
 async function userMove(m){
@@ -1099,8 +1227,21 @@ const LS=[
          together:['Con tự xoay theo mũi tên nhé.','Nhớ: cánh hoa phải nằm trên tâm cùng màu rồi mới xoay 2 lần.'],
          solo:['Con tự đưa 4 cánh hoa xuống thành dấu cộng trắng nhé.','Bí thì bấm Gợi ý.']},
   outro:['Con đã làm xong dấu cộng trắng!'],win:'Con tự làm được dấu cộng trắng rồi! Giỏi quá!'},
- {id:'L3',t:'Góc trắng – tầng 1',d:'Sắp có.',soon:1},{id:'L4',t:'Tầng 2',d:'Sắp có.',soon:1},{id:'L5',t:'Dấu cộng vàng',d:'Sắp có.',soon:1},
- {id:'L6',t:'Mặt vàng',d:'Sắp có.',soon:1},{id:'L7',t:'Hoàn thiện tầng 3',d:'Sắp có.',soon:1}];
+ {id:'L3',t:'Góc trắng – tầng 1',d:'Đưa 4 góc trắng xuống dưới để xong cả tầng 1.',parts:['watch','together','solo'],setup:()=>setupStage(3,8,30),plan:planTo(3),goal:layer1Done,mask:maskWhite,
+  intro:{watch:['Dấu cộng trắng đã xong. Giờ mình đưa 4 góc trắng xuống để xong tầng 1.','Công thức của bài này: phải lên, trên sang trái, phải xuống, trên sang phải. Lặp lại đến khi góc vào đúng chỗ.'],together:['Con tự xoay theo mũi tên nhé. Dòng chữ dưới phụ đề cho biết cần xoay mặt nào.'],solo:['Con tự đưa 4 góc trắng xuống cho xong tầng 1 nhé.','Bí thì bấm Gợi ý, máy chỉ cho từng bước.']},outro:['Xong tầng 1! Mặt trắng ở dưới đủ 9 ô.'],win:'Con tự làm xong tầng 1 rồi! Giỏi quá!'},
+ {id:'L4',t:'Tầng 2',d:'Đưa 4 cạnh vào tầng giữa bằng công thức sang trái, sang phải.',parts:['watch','together','solo'],setup:()=>setupStage(4,14,40),plan:planTo(4),goal:layer2Done,mask:maskNoYellow,
+  intro:{watch:['Giờ mình làm tầng giữa.','Tìm cạnh ở tầng trên không có màu vàng, đưa nó thành hình chữ T ngược, rồi đẩy sang trái hoặc sang phải.'],together:['Con tự xoay theo mũi tên nhé. Dòng chữ dưới phụ đề cho biết cần xoay mặt nào.'],solo:['Con tự đưa 4 cạnh vào tầng giữa nhé.','Bí thì bấm Gợi ý, máy chỉ cho từng bước.']},outro:['Xong 2 tầng rồi! Chỉ còn tầng vàng ở trên.'],win:'Con tự làm xong tầng 2 rồi! Giỏi quá!'},
+ {id:'L5',t:'Dấu cộng vàng',d:'Làm dấu cộng vàng trên đỉnh: chấm, chữ L, đường thẳng.',parts:['watch','together','solo'],setup:()=>setupStage(5,6,20),plan:planTo(5),goal:yCrossDone,mask:maskYellowTop,
+  intro:{watch:['Giờ mình làm dấu cộng vàng ở mặt trên.','Chỉ cần một công thức: trước xoay phải, phải lên, trên sang trái, phải xuống, trên sang phải, trước xoay trái.'],together:['Con tự xoay theo mũi tên nhé. Dòng chữ dưới phụ đề cho biết cần xoay mặt nào.'],solo:['Con tự làm dấu cộng vàng ở mặt trên nhé.','Bí thì bấm Gợi ý, máy chỉ cho từng bước.']},outro:['Dấu cộng vàng đây rồi!'],win:'Con tự làm được dấu cộng vàng rồi! Giỏi quá!'},
+ {id:'L6',t:'Mặt vàng',d:'Lật 4 góc cho cả mặt trên thành màu vàng.',parts:['watch','together','solo'],setup:()=>setupStage(6,7,24),plan:planTo(6),goal:yFaceDone,mask:maskYellowTop,
+  intro:{watch:['Giờ mình làm cho cả mặt trên màu vàng.','Công thức con cá: phải lên, trên sang trái, phải xuống, trên sang trái, phải lên, trên 2 lần, phải xuống.'],together:['Con tự xoay theo mũi tên nhé. Dòng chữ dưới phụ đề cho biết cần xoay mặt nào.'],solo:['Con tự làm cho cả mặt trên màu vàng nhé.','Bí thì bấm Gợi ý, máy chỉ cho từng bước.']},outro:['Cả mặt trên đã vàng!'],win:'Con tự làm được mặt vàng rồi! Giỏi quá!'},
+ {id:'L7',t:'Đặt góc vàng',d:'Đưa 4 góc vàng về đúng chỗ bằng công thức đèn pha.',parts:['watch','together','solo'],setup:()=>setupStage(7,9,20),plan:planTo(7),goal:yCornersDone,mask:maskNoTopEdges,
+  intro:{watch:['Mặt vàng xong rồi, nhưng các góc có thể nằm sai chỗ.','Tìm mặt có 2 góc trên cùng màu, gọi là đèn pha, rồi xoay khối cho đèn pha ở phía sau.'],together:['Con tự xoay theo mũi tên nhé. Dòng chữ dưới phụ đề cho biết cần xoay mặt nào.'],solo:['Con tự đưa 4 góc vàng về đúng chỗ nhé.','Bí thì bấm Gợi ý, máy chỉ cho từng bước.']},outro:['4 góc đã về đúng chỗ!'],win:'Con tự đặt xong 4 góc vàng rồi! Giỏi quá!'},
+ {id:'L8',t:'Đặt cạnh vàng',d:'Bước cuối: đưa 4 cạnh vàng về đúng chỗ.',parts:['watch','together','solo'],setup:()=>setupStage(8,11,24),plan:planTo(8),goal:allDone,mask:null,
+  intro:{watch:['Bước cuối cùng! Đưa 4 cạnh ở tầng trên về đúng chỗ.','Tìm mặt đã đúng cả hàng trên, xoay khối cho mặt đó ở phía sau rồi làm công thức.'],together:['Con tự xoay theo mũi tên nhé. Dòng chữ dưới phụ đề cho biết cần xoay mặt nào.'],solo:['Con tự đưa 4 cạnh cuối cùng về đúng chỗ nhé.','Bí thì bấm Gợi ý, máy chỉ cho từng bước.']},outro:['Hoàn thành! Khối Rubik đã được giải xong!'],win:'Con tự giải xong bước cuối rồi! Giỏi quá!'},
+ {id:'L9',t:'Tự giải trọn khối',d:'Giải từ đầu đến cuối, máy chỉ nhắc khi con cần.',parts:['together','solo'],setup:()=>yUp(apAll(SOLVED,rscr())),plan:planTo(8),goal:allDone,mask:null,
+  intro:{together:['Mình cùng giải trọn một khối từ đầu đến cuối nhé.','Con xoay theo mũi tên, máy giải thích từng bước.'],solo:['Con tự giải trọn khối Rubik nhé.','Bí ở đâu thì bấm Gợi ý.']},
+  outro:['Con đã giải xong cả khối Rubik! Tuyệt vời!'],win:'Con tự giải xong cả khối Rubik! Quá giỏi!'}];
 const PART={watch:'Xem',together:'Làm cùng',solo:'Tự làm'};
 async function runL0(r){
   V4.setMask(null);V4.setGlow(null);CS.st=HOME;cshow();
@@ -1130,7 +1271,7 @@ async function runL0(r){
   markDone(LS[0],'watch');
 }
 async function startLesson(L,mode){
-  const r=++CS.run;hush();Object.assign(CS,{lesson:L,mode,running:true,lock:false,exp:null,arrowOp:null,waitRot:null,waitTap:null,paused:false,soloDone:false,hinting:false});
+  const r=++CS.run;hush();HP=null;Object.assign(CS,{lesson:L,mode,running:true,lock:false,exp:null,arrowOp:null,waitRot:null,waitTap:null,paused:false,soloDone:false,hinting:false});
   $('chome').hidden=true;$('clesson').hidden=false;$('lt').textContent=L.t;modeUI();window.scrollTo(0,0);
   try{
     if(L.run)await L.run(r);
@@ -1149,15 +1290,20 @@ async function startLesson(L,mode){
   }catch(e){if(!(e instanceof Abort))console.error(e)}
   finally{if(r===CS.run){CS.running=false;CS.lock=false;modeUI()}}
 }
-let hintN=0;
+let hintN=0,HP=null;
+/* hints follow one plan while the child follows it, so they never go round in circles mid-algorithm */
 async function cHint(){
-  if(CS.mode!=='solo'||CS.hinting||CS.lock||CS.soloDone)return;const r=CS.run,h=++hintN;CS.hinting=true;
-  try{const ops=CS.lesson.plan(CS.st).ops,lastSay=[];
-    for(const o of ops){if(o.t==='turn'){CS.arrowOp=o;cshow();CS.hinting=false;break}
-      if(o.t==='say'){lastSay.push(o.text);continue}
-      if(o.t==='front'||o.t==='up'){for(const t of lastSay.splice(0))await say(r,t);}
-      await doOp(r,o,'watch')}
-    for(const t of lastSay){if(h!==hintN||!CS.arrowOp)break;await say(r,t)}
+  if(CS.mode!=='solo'||CS.hinting||CS.lock||CS.soloDone)return;
+  if(CS.arrowOp){const t=CS.lastSpeak||CS.last;if(t)speak(t);return}
+  const r=CS.run,h=++hintN;CS.hinting=true;
+  try{if(!HP||HP.st!==CS.st||HP.i>=HP.ops.length)HP={ops:CS.lesson.plan(CS.st).ops,i:0,st:CS.st};
+    const pend=[];
+    while(HP.i<HP.ops.length){const o=HP.ops[HP.i++];
+      if(o.t==='turn'){CS.arrowOp=o;HP.st=ap(CS.st,opMoves(CS.st,o)[0]);cshow();CS.hinting=false;break}
+      if(o.t==='say'){pend.push(o);continue}
+      if(o.t==='front'||o.t==='up')for(const p of pend.splice(0))await say(r,p.text,p.cap);
+      await doOp(r,o,'watch');HP.st=CS.st}
+    for(const p of pend){if(h!==hintN||!CS.arrowOp)break;await say(r,p.text,p.cap)}
   }catch(e){}
   if(h===hintN)CS.hinting=false}
 
@@ -1174,7 +1320,7 @@ function modeUI(){const L=CS.lesson;if(!L)return;
 }
 $('cmode').onclick=e=>{const b=e.target.closest('[data-p]');if(b)startLesson(CS.lesson,b.dataset.p)};
 $('cpause').onclick=()=>{CS.paused=!CS.paused;if(CS.paused)hush();else{const f=CS.resume;CS.resume=null;f&&f()}modeUI()};
-$('crepeat').onclick=()=>{if(CS.last)speak(CS.last)};
+$('crepeat').onclick=()=>{const t=CS.lastSpeak||CS.last;if(t)speak(t)};
 $('crestart').onclick=()=>startLesson(CS.lesson,CS.mode);
 $('chint').onclick=cHint;
 $('cback').onclick=()=>{CS.run++;hush();CS.lesson=null;CS.paused=false;$('clesson').hidden=true;$('chome').hidden=false;courseHome()};
