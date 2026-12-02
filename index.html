@@ -225,7 +225,7 @@ input[type=range]{flex:1;height:44px;accent-color:var(--acc)}
         <button data-mode="lbl" aria-pressed="true">Theo tầng (dễ học)</button>
         <button data-mode="fast" aria-pressed="false">Nhanh nhất</button>
       </div>
-      <p class="note">Bắt đầu: mặt <b id="hF">xanh lá</b> hướng về bạn, mặt <b id="hU">trắng</b> ở trên.</p>
+      <p class="note">Bắt đầu: mặt <b id="hF">xanh lá</b> hướng về bạn, mặt <b id="hU">trắng</b> ở dưới.</p>
       <div class="stages" id="stages"></div>
       <div class="stc"><h3 id="stT"></h3><p id="stN"></p></div>
     </div>
@@ -392,8 +392,7 @@ function solve(s0){
   const goA=(pre,alg)=>{go(pre);go(alg,1)};
   // 0. hold yellow up
   stage(0,'');
-  const wTop=cen(s,'U');
-  if(cen(s,'D')!==wTop){go('z2')}// assumes white starts on top (as photographed); otherwise put white face's opposite up
+  if(cen(s,'D')!=='U'){for(const r of['z2','x2',"x'",'x','z',"z'"])if(cen(apply(s,r),'D')==='U'){go(r);break}}// white at the bottom
   const W=cen(s,'D'),Y=cen(s,'U');seg.note=`Lật cả khối: mặt ${CN(Y)} lên trên, mặt ${CN(W)} xuống dưới. Giữ mặt ${CN(Y)} ở trên cho tới khi xong.`;
   // 1. white cross
   stage(1,`Đưa 4 cạnh có màu ${CN(W)} xuống mặt dưới, sao cho màu còn lại của mỗi cạnh khớp với tâm của mặt bên. Nhìn từ dưới lên sẽ thấy dấu cộng.`);
@@ -472,17 +471,21 @@ const ORD='URFDLB';
 const STD={U:'#f4f4ef',R:'#c41e3a',F:'#009e60',D:'#ffd500',L:'#ff5800',B:'#0051ba'};
 const NAME={U:'Trên',R:'Phải',F:'Trước',D:'Dưới',L:'Trái',B:'Sau'};
 const CAP=[
- ['F','Mặt tâm <b>xanh lá</b> hướng về bạn, tâm <b>trắng</b> ở trên.'],
- ['R','Xoay cả khối sang trái ¼ vòng: tâm <b>đỏ</b> hướng về bạn, trắng vẫn ở trên.'],
- ['B','Xoay tiếp sang trái: tâm <b>xanh dương</b> hướng về bạn, trắng ở trên.'],
- ['L','Xoay tiếp sang trái: tâm <b>cam</b> hướng về bạn, trắng ở trên.'],
- ['U','Về lại xanh lá trước mặt, lật mặt trên về phía bạn: tâm <b>trắng</b> hướng về bạn, xanh dương ở trên.'],
- ['D','Về lại xanh lá trước mặt, lật mặt dưới lên phía bạn: tâm <b>vàng</b> hướng về bạn, xanh lá ở trên.']];
+ ['F','Mặt tâm <b>xanh lá</b> hướng về bạn, tâm <b>trắng</b> ở dưới.'],
+ ['L','Xoay cả khối sang trái ¼ vòng: tâm <b>cam</b> hướng về bạn, trắng vẫn ở dưới.'],
+ ['B','Xoay tiếp sang trái: tâm <b>xanh dương</b> hướng về bạn, trắng ở dưới.'],
+ ['R','Xoay tiếp sang trái: tâm <b>đỏ</b> hướng về bạn, trắng ở dưới.'],
+ ['D','Về lại xanh lá trước mặt, nghiêng mặt trên về phía bạn: tâm <b>vàng</b> hướng về bạn, xanh lá ở phía dưới.'],
+ ['U','Về lại xanh lá trước mặt, lật mặt dưới lên phía bạn: tâm <b>trắng</b> hướng về bạn, xanh lá ở phía trên.']];
+/* one way of holding the cube everywhere: white at the bottom, green in front */
+const COLN={U:'trắng',R:'đỏ',F:'xanh lá',D:'vàng',L:'cam',B:'xanh dương'};
+const HELD={U:'D',D:'U',F:'F',B:'B',R:'L',L:'R'},slotOf=f=>ORD.indexOf(HELD[f])*9;
 const SOLVED=[...ORD].map(f=>f.repeat(9)).join('');
-let fixes={},state=SOLVED.split(''), col={...STD}, shots={}, curFace=null, paint='U';
+const HOME=[...ORD].map(sl=>[...ORD].find(f=>HELD[f]===sl).repeat(9)).join('');
+let fixes={},state=HOME.split(''), col={...STD}, shots={}, curFace=null, paint='U';
 let sol=[], states=[], k=0, timer=null;
-try{const s=JSON.parse(localStorage.getItem('rubik1')||'null');if(s&&s.state&&s.state.length===54){state=s.state;col=s.col;shots=s.shots||{};fixes=s.fixes||{}}}catch(e){}
-const save=()=>{try{localStorage.setItem('rubik1',JSON.stringify({state,col,shots,fixes}))}catch(e){}};
+try{const s=JSON.parse(localStorage.getItem('rubik1')||'null');if(s&&s.v===2&&s.state&&s.state.length===54){state=s.state;col=s.col;shots=s.shots||{};fixes=s.fixes||{}}}catch(e){}
+const save=()=>{try{localStorage.setItem('rubik1',JSON.stringify({v:2,state,col,shots,fixes}))}catch(e){}};
 
 /* ---------- validation ---------- */
 const CF=[[8,9,20],[6,18,38],[0,36,47],[2,45,11],[29,26,15],[27,44,24],[33,53,42],[35,17,51]];
@@ -491,7 +494,7 @@ const EF=[[5,10],[7,19],[3,37],[1,46],[32,16],[28,25],[30,43],[34,52],[23,12],[2
 const EC=['UR','UF','UL','UB','DR','DF','DL','DB','FR','FL','BL','BR'];
 const par=p=>{let s=0;for(let i=0;i<p.length;i++)for(let j=i+1;j<p.length;j++)if(p[i]>p[j])s++;return s%2};
 function validate(s){
-  for(const f of ORD){const n=s.filter(c=>c===f).length;if(n!==9)return`Màu của mặt ${NAME[f]} đang có ${n} ô, cần đúng 9.`}
+  for(const f of ORD){const n=s.filter(c=>c===f).length;if(n!==9)return`Màu ${COLN[f]} đang có ${n} ô, cần đúng 9.`}
   const cp=[],co=[],ep=[],eo=[];
   for(const t of CF){const c=t.map(i=>s[i]);const o=c.findIndex(x=>x==='U'||x==='D');if(o<0)return'Có một góc không chứa màu Trên/Dưới. Kiểm tra lại các ô góc.';
     const j=CC.indexOf(c[o]+c[(o+1)%3]+c[(o+2)%3]);if(j<0)return'Có một góc mang tổ hợp màu không tồn tại.';cp.push(j);co.push(o)}
@@ -516,9 +519,9 @@ function classify(){
   pairs.sort((a,b)=>a[0]-b[0]);
   const cap={},done={};for(const g of ORD)cap[g]=8;
   /* cells the user corrected by hand are taken as given */
-  for(const f of ORD)if(shots[f])for(const[i,g]of Object.entries(fixes[f]||{})){if(+i===4)continue;done[f+i]=1;cap[g]--;state[ORD.indexOf(f)*9+ +i]=g}
-  for(const[,f,i,g]of pairs){const key=f+i;if(done[key]||cap[g]<=0)continue;done[key]=1;cap[g]--;state[ORD.indexOf(f)*9+i]=g}
-  for(const f of ORD)state[ORD.indexOf(f)*9+4]=f;
+  for(const f of ORD)if(shots[f])for(const[i,g]of Object.entries(fixes[f]||{})){if(+i===4)continue;done[f+i]=1;cap[g]--;state[slotOf(f)+ +i]=g}
+  for(const[,f,i,g]of pairs){const key=f+i;if(done[key]||cap[g]<=0)continue;done[key]=1;cap[g]--;state[slotOf(f)+i]=g}
+  for(const f of ORD)state[slotOf(f)+4]=f;
   // faces are named by the standard colour scheme, so always draw them in those colours
   col={...STD};
   const o=bestOrient(state);ORIENT_NOTE=o?o.note:'';if(o)state=o.s;
@@ -681,7 +684,7 @@ function net(el,s,edit,hot,pal=col,mark){
 function faces(){
   $('faces').innerHTML=CAP.map(([f,t],n)=>{const s=shots[f];
     return`<div class="fc${s?' done':''}"><div class="mini">${Array.from({length:9},(_,i)=>`<i style="${s?'background:'+hex(s[i]):''}"></i>`).join('')}</div>
-    <div><p>${n+1}. ${t}</p><button class="btn ${s?'alt':''}" data-shot="${f}">${s?'Chụp lại':'Chụp mặt '+NAME[f]}</button></div></div>`}).join('');
+    <div><p>${n+1}. ${t}</p><button class="btn ${s?'alt':''}" data-shot="${f}">${s?'Chụp lại':'Chụp mặt '+COLN[f]}</button></div></div>`}).join('');
   $('toChk').textContent=Object.keys(shots).length===6?'Tiếp: nhận diện màu':`Đã chụp ${Object.keys(shots).length}/6`;
   $('toChk').disabled=Object.keys(shots).length<6;
 }
@@ -694,7 +697,7 @@ $('file').onchange=()=>{const f=$('file').files[0];if(!f)return;const img=new Im
   const sc=Math.min(1,900/Math.max(img.width,img.height));off.width=Math.round(img.width*sc);off.height=Math.round(img.height*sc);
   const c=off.getContext('2d',{willReadFrequently:true});c.drawImage(img,0,0,off.width,off.height);data=c.getImageData(0,0,off.width,off.height).data;
   cv.width=off.width;cv.height=off.height;cv.getContext('2d').drawImage(off,0,0);URL.revokeObjectURL(img.src);
-  $('shT').textContent='Căn khung cho mặt '+NAME[curFace];$('sheet').classList.add('on');
+  $('shT').textContent='Căn khung cho mặt '+COLN[curFace];$('sheet').classList.add('on');
   requestAnimationFrame(()=>{sizeBox(true);sample()});
 };img.src=URL.createObjectURL(f)};
 function sizeBox(center){const W=cv.clientWidth,H=cv.clientHeight,s=Math.min(W,H)*$('sz').value/100;
@@ -732,7 +735,7 @@ function suggestFix(s,bad){const out=[],cnt={},ok=t=>{const e=validate(t);return
   out.sort((x,y)=>{const vx=validate(x.reduce((t,[j,c])=>(t[j]=c,t),s.slice()))?1:0,vy=validate(y.reduce((t,[j,c])=>(t[j]=c,t),s.slice()))?1:0;return vx-vy});
   return out.slice(0,3)}
 const POSN=['góc trên trái','giữa hàng trên','góc trên phải','giữa cột trái','tâm','giữa cột phải','góc dưới trái','giữa hàng dưới','góc dưới phải'];
-const cellName=j=>`ô ${POSN[j%9]} mặt ${cn(ORD[j/9|0])}`;
+const cellName=j=>`ô ${POSN[j%9]} mặt ${cn(state[(j/9|0)*9+4])}`;
 let SUG=[],FIX=null,ORIENT_NOTE='';
 const ROT9=[6,3,0,7,4,1,8,5,2];
 const rotFace=(s,f,k)=>{const b=ORD.indexOf(f)*9;let a=s.slice(b,b+9);for(let t=0;t<k;t++)a=ROT9.map(i=>a[i]);const o=s.slice();a.forEach((c,i)=>o[b+i]=c);return o};
@@ -740,7 +743,7 @@ const rotFace=(s,f,k)=>{const b=ORD.indexOf(f)*9;let a=s.slice(b,b+9);for(let t=
 function bestOrient(st){if(!validate(st))return null;const base=badCells(st).size;if(!base)return null;let best=null;
   for(let m=1;m<4096;m++){let t=st,n=0;for(let i=0;i<6;i++){const k=(m>>(2*i))&3;if(k){t=rotFace(t,ORD[i],k);n++}}
     const b=badCells(t).size,v=validate(t)?1:0,sc=b*100+v*10+n;if(b<base&&(!best||sc<best.sc))best={s:t,sc,m}}
-  if(!best)return null;const faces=[];for(let i=0;i<6;i++){const k=(best.m>>(2*i))&3;if(k)faces.push(`mặt ${cn(ORD[i])} ${k===2?'180°':k===1?'¼ vòng theo chiều kim đồng hồ':'¼ vòng ngược chiều'}`)}
+  if(!best)return null;const faces=[];for(let i=0;i<6;i++){const k=(best.m>>(2*i))&3;if(k)faces.push(`mặt ${cn(st[i*9+4])} ${k===2?'180°':k===1?'¼ vòng theo chiều kim đồng hồ':'¼ vòng ngược chiều'}`)}
   return{s:best.s,note:`Có vẻ ${faces.length>1?'vài mặt':'một mặt'} được quét ngược hướng, máy đã tự xoay lại: ${faces.join(', ')}.`}}
 /* a twisted corner or flipped edge cannot come from one wrong tile: find the piece that, turned in place, makes the cube most complete */
 function pieceFix(st){const out=[],score=t=>t.reduce((a,c,i)=>a+(c===t[ORD.indexOf(ORD[i/9|0])*9+4]?1:0),0);
@@ -753,27 +756,27 @@ function pieceFix(st){const out=[],score=t=>t.reduce((a,c,i)=>a+(c===t[ORD.index
   const k=f.g.find(i=>'UD'.includes(f.t[i]));
   return{...f,text:`Có thể góc <b>${cols}</b> (ở góc ${where}) đang bị vặn lệch trên cube thật. Hãy dùng tay vặn góc đó tại chỗ cho ô ${cn(f.t[k])} quay về mặt ${NAME[ORD[k/9|0]]}${'UD'.includes(ORD[k/9|0])?'':''}.`,btn:'Đã vặn xong góc này'}}
 function check(){
-  const err=validate(state),bad=err?badCells(state):new Set();SUG=err?suggestFix(state,bad):[];FIX=err&&!bad.size&&!SUG.length&&!/Màu của/.test(err)?pieceFix(state):null;const ori=err&&bad.size?bestOrient(state):null;
+  const err=validate(state),bad=err?badCells(state):new Set();SUG=err?suggestFix(state,bad):[];FIX=err&&!bad.size&&!SUG.length&&!/^Màu /.test(err)?pieceFix(state):null;const ori=err&&bad.size?bestOrient(state):null;
   const sug=new Set(SUG.flat().map(x=>x[0]));
   net($('net'),state,true,null,col,{bad,sug});V1.set(state.join(''));
-  $('pal').innerHTML=[...ORD].map(f=>`<button data-p="${f}" style="background:${col[f]}" aria-pressed="${paint===f}" aria-label="Màu mặt ${NAME[f]}"></button>`).join('');
+  $('pal').innerHTML=[...ORD].map(f=>`<button data-p="${f}" style="background:${col[f]}" aria-pressed="${paint===f}" aria-label="Màu ${COLN[f]}"></button>`).join('');
   const m=$('vmsg');m.className='msg '+(err?'bad':'ok');
-  m.innerHTML=!err?(state.join('')===SOLVED?'Cube đang ở trạng thái đã giải.':'Trạng thái hợp lệ. Sẵn sàng giải.'):
+  m.innerHTML=!err?(state.join('')===HOME?'Cube đang ở trạng thái đã giải.':'Trạng thái hợp lệ. Sẵn sàng giải.'):
     err+(bad.size?' <b>Các ô viền đỏ</b> thuộc mảnh bị sai, một trong số đó nhận nhầm màu.':FIX?'':' Máy không chỉ ra được ô cụ thể: có thể hai ô bị tráo màu, hoặc cube đã bị tháo lắp sai. Thử quét lại từng mặt.');
   if(ORIENT_NOTE)m.innerHTML=`<span class="onote">${ORIENT_NOTE}</span><br>`+m.innerHTML;
   $('vsug').innerHTML=(ori?`<p class="note" style="margin:10px 0 6px">${ori.note.replace('máy đã tự xoay lại','bấm để xoay lại')}</p><button class="btn alt sgb" id="vori">Xoay lại các mặt đó</button>`:'')+(FIX?`<p style="margin:10px 0 6px">${FIX.text}</p><button class="btn alt sgb" id="vfix">${FIX.btn}</button>`:'')+(SUG.length?`<p class="note" style="margin:10px 0 6px">${SUG.length===1?'Gợi ý sửa (ô viền nét đứt):':'Có vài cách sửa, chọn cách khớp với cube thật:'}</p>`+
     SUG.map((fx,n)=>`<button class="btn alt sgb" data-s="${n}">${fx.map(([j,c])=>`Đổi ${cellName(j)}: <i style="background:${col[state[j]]}"></i>→<i style="background:${col[c]}"></i> ${cn(c)}`).join('<br>')}</button>`).join(''):'');
   if(ori)$('vori').onclick=()=>{state=ori.s;ORIENT_NOTE='';save();check()};
   if(FIX)$('vfix').onclick=()=>{state=FIX.t;save();check()};
-  $('doSolve').disabled=!!err||state.join('')===SOLVED;
+  $('doSolve').disabled=!!err||state.join('')===HOME;
 }
 $('pal').onclick=e=>{const b=e.target.closest('[data-p]');if(b){paint=b.dataset.p;check()}};
 $('vsug').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;for(const[j,c]of SUG[+b.dataset.s])state[j]=c;save();check()};
 $('net').onclick=e=>{const b=e.target.closest('[data-i]');if(!b||b.disabled)return;state[+b.dataset.i]=paint;save();check()};
 $('toChk').onclick=()=>{classify();go('chk')};
 $('manual').onclick=()=>go('chk');
-$('reset').onclick=()=>{state=SOLVED.split('');col={...STD};save();check()};
-$('scr').onclick=()=>{state=Cube.random().asString().split('');col={...STD};save();check()};
+$('reset').onclick=()=>{state=HOME.split('');col={...STD};save();check()};
+$('scr').onclick=()=>{state=LBL.apply(Cube.random().asString(),'z2').split('');col={...STD};save();check()};
 
 /* ---------- solver (worker, fallback to main thread) ---------- */
 const LIB='https://cdn.jsdelivr.net/npm/cubejs@1.3.2/lib/';let worker=null,ready=false,pend=null,mainInit=false,cb=null,note=t=>{$('smsg').textContent=t};
@@ -790,7 +793,9 @@ function request(s,f,n){cb=f;note=n;if(worker){if(ready)worker.postMessage({s});
 let sols={},mode='lbl',src='';
 $('doSolve').onclick=()=>{const s=state.join('');go('sol');stop();src=s;sols={};
   LBL.setNames(l=>cn(l));const r=LBL.solve(s);sols.lbl=r.ok?r.segments:null;
-  request(s,m=>{if(src!==s)return;sols.fast=[{stage:-1,note:'Lời giải ngắn nhất do máy tính tìm (thuật toán Kociemba). Không theo tầng nên khó học thuộc, nhưng ít bước nhất.',moves:m.trim()?m.trim().split(/\s+/):[]}];if(mode==='fast')load()},t=>{if(mode==='fast')$('smsg').textContent=t});
+  /* the fast solver wants white on top: solve a turned copy, then name each move by the colour of the face it turns */
+  const S=apAll(s,orient(s,'U','F'));
+  request(S,m=>{if(src!==s)return;sols.fast=[{stage:-1,note:'Lời giải ngắn nhất do máy tính tìm (thuật toán Kociemba). Không theo tầng nên khó học thuộc, nhưng ít bước nhất.',moves:m.trim()?m.trim().split(/\s+/).map(x=>faceOf(s,ctr(S,x[0]))+x.slice(1)):[]}];if(mode==='fast')load()},t=>{if(mode==='fast')$('smsg').textContent=t});
   if(!sols.lbl)mode='fast';load()};
 $('mode').onclick=e=>{const b=e.target.closest('[data-mode]');if(!b||b.dataset.mode===mode)return;mode=b.dataset.mode;stop();load()};
 function load(){
@@ -801,7 +806,7 @@ function load(){
     if(sols.lbl)$('toLbl').onclick=()=>{mode='lbl';load()};return}
   sol=[];segOf=[];segs.forEach((g,i)=>g.moves.forEach(m=>{sol.push(m);segOf.push(i)}));curSegs=segs;
   states=[src];for(const x of sol)states.push(LBL.apply(states[states.length-1],x));
-  k=0;lastK=null;$('smsg').hidden=true;$('player').hidden=false;$('guide').hidden=false;document.querySelector('.stc').hidden=false;$('hF').textContent=cn(src[22]);$('hU').textContent=cn(src[4]);
+  k=0;lastK=null;$('smsg').hidden=true;$('player').hidden=false;$('guide').hidden=false;document.querySelector('.stc').hidden=false;$('hF').textContent=cn(src[22]);$('hU').textContent=cn(src[31]);
   $('chips').innerHTML=sol.map((x,i)=>`<button class="chip" data-k="${i}">${x.replace("'","′")}</button>`).join('');
   const st=[...new Set(segs.map(g=>g.stage))];
   $('stages').hidden=mode!=='lbl';
@@ -848,7 +853,7 @@ $('chips').onclick=e=>{const b=e.target.closest('[data-k]');if(b){stop();k=+b.da
 document.addEventListener('keydown',e=>{if(!$('sol').classList.contains('on')||$('player').hidden)return;if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('back').click()});
 
 /* ---------- practice: virtual cube ---------- */
-let plan=[],planS='',pc=new Cube(),view=[],hist=[],pScr='',pCnt=0,t0=null,tEnd=null,hint=null,tick=null;
+let plan=[],planS='',pc=new Cube(),view=['z2'],hist=[],pScr='',pCnt=0,t0=null,tEnd=null,hint=null,tick=null;
 try{const p=JSON.parse(localStorage.getItem('rubik-p')||'null');if(p&&p.s){pc=Cube.fromString(p.s);pScr=p.scr||'';pCnt=p.n||0}}catch(e){}
 const pSave=()=>{try{localStorage.setItem('rubik-p',JSON.stringify({s:pc.asString(),scr:pScr,n:pCnt}))}catch(e){}};
 function disp(){const c=Cube.fromString(pc.asString());if(view.length)c.move(view.join(' '));return c.asString()}
@@ -880,10 +885,10 @@ document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{const from=disp(
 $('pShuf').onclick=()=>{
   const F='RLUDFB',ax={R:0,L:0,U:1,D:1,F:2,B:2},seq=[];let last='',prev='';
   while(seq.length<20){const f=F[Math.random()*6|0];if(f===last||(ax[f]===ax[last]&&ax[f]===ax[prev]))continue;prev=last;last=f;seq.push(f+['',"'",'2'][Math.random()*3|0])}
-  pc=new Cube();pc.move(seq.join(' '));pScr=seq.join(' ');view=[];hist=[];pCnt=0;t0=null;tEnd=null;hint=null;clearInterval(tick);$('phint').textContent='';pSave();pRender();
+  pc=new Cube();pc.move(seq.join(' '));pScr=seq.join(' ');view=['z2'];hist=[];pCnt=0;t0=null;tEnd=null;hint=null;clearInterval(tick);$('phint').textContent='';pSave();pRender();
 };
 $('pUndo').onclick=()=>{const r=hist.pop();if(!r)return;const from=disp(),vm=viewOf(from,r[0])+inv(r).slice(1);pc.move(inv(r));plan=[];pCnt++;hint=null;$('phint').textContent='';pSave();pRender({from,m:vm})};
-$('pReset').onclick=()=>{pc=new Cube();pScr='';view=[];hist=[];pCnt=0;t0=null;tEnd=null;hint=null;clearInterval(tick);$('phint').textContent='';pSave();pRender()};
+$('pReset').onclick=()=>{pc=new Cube();pScr='';view=['z2'];hist=[];pCnt=0;t0=null;tEnd=null;hint=null;clearInterval(tick);$('phint').textContent='';pSave();pRender()};
 function showHint(){const f=plan[0],v=viewOf(disp(),f[0]);hint=v+f.slice(1);pRender();
   $('phint').innerHTML=`Gợi ý: <b>${pretty(hint)}</b> · còn ${plan.length} bước`}
 $('pHint').onclick=()=>{
@@ -892,7 +897,7 @@ $('pHint').onclick=()=>{
   request(s,m=>{if(pc.asString()!==s||!m.trim())return;plan=m.trim().split(/\s+/);planS=s;showHint()},
     t=>{$('phint').textContent=t});
 };
-$('pSolve').onclick=()=>{state=pc.asString().split('');col={...STD};save();$('doSolve').onclick()};
+$('pSolve').onclick=()=>{state=LBL.apply(pc.asString(),'z2').split('');col={...STD};save();$('doSolve').onclick()};
 document.addEventListener('keydown',e=>{
   if(!$('prac').classList.contains('on')||e.ctrlKey||e.metaKey||e.altKey||e.target.closest('input'))return;
   const k=e.key.toUpperCase();if('RLUDFB'.includes(k)&&k.length===1){e.preventDefault();pMove(k+(e.shiftKey?"'":''))}
@@ -914,7 +919,7 @@ function orient(s,up,front){
 }
 function opMoves(s,o){
   if(o.t==='front')return orient(s,YE,o.c);
-  if(o.t==='up')return orient(s,o.c,null);
+  if(o.t==='up')return orient(s,o.c,o.f||null);
   if(o.t==='turn')return[faceOf(s,o.c)+SUF[o.q]];
   return[];
 }
@@ -996,6 +1001,8 @@ function planCross(s0){
   }
   P({t:'glow',pieces:null});
   say('Giờ lật khối lên xem nào!');P({t:'up',c:WH});
+  say('Dấu cộng trắng đây rồi! Màu bên cạnh khớp với tâm.');
+  say('Giờ lật lại cho mặt trắng ở dưới như cũ nhé.');P({t:'up',c:YE,f:'F'});
   return{ops,end:s};
 }
 const turnsOf=ops=>ops.filter(o=>o.t==='turn').length;
@@ -1091,23 +1098,24 @@ const LS=[
   intro:{watch:['Bông hoa đã xong. Giờ mình đưa từng cánh hoa xuống đáy.','Bí quyết: màu bên cạnh của cánh hoa phải nằm ngay trên tâm cùng màu.'],
          together:['Con tự xoay theo mũi tên nhé.','Nhớ: cánh hoa phải nằm trên tâm cùng màu rồi mới xoay 2 lần.'],
          solo:['Con tự đưa 4 cánh hoa xuống thành dấu cộng trắng nhé.','Bí thì bấm Gợi ý.']},
-  outro:['Dấu cộng trắng đây rồi! Màu bên cạnh khớp với tâm.'],win:'Con tự làm được dấu cộng trắng rồi! Giỏi quá!'},
+  outro:['Con đã làm xong dấu cộng trắng!'],win:'Con tự làm được dấu cộng trắng rồi! Giỏi quá!'},
  {id:'L3',t:'Góc trắng – tầng 1',d:'Sắp có.',soon:1},{id:'L4',t:'Tầng 2',d:'Sắp có.',soon:1},{id:'L5',t:'Dấu cộng vàng',d:'Sắp có.',soon:1},
  {id:'L6',t:'Mặt vàng',d:'Sắp có.',soon:1},{id:'L7',t:'Hoàn thiện tầng 3',d:'Sắp có.',soon:1}];
 const PART={watch:'Xem',together:'Làm cùng',solo:'Tự làm'};
 async function runL0(r){
-  V4.setMask(null);V4.setGlow(null);CS.st=SOLVED;cshow();
+  V4.setMask(null);V4.setGlow(null);CS.st=HOME;cshow();
   await say(r,'Chào con! Đây là khối Rubik.');
   await say(r,'Khối Rubik có 6 mặt. Mỗi mặt có một màu.');
   for(let i=0;i<4;i++)await anim(r,'y');
-  await say(r,'Mặt trên màu trắng. Mặt dưới màu vàng.');await anim(r,'x2');await new Promise(res=>setTimeout(res,600));await anim(r,'x2');
+  await say(r,'Mặt trên màu vàng. Mặt dưới màu trắng.');
+  await say(r,'Mình luôn cầm khối như thế này: mặt trắng ở dưới, mặt xanh lá ở trước mặt con.');await anim(r,'x2');await new Promise(res=>setTimeout(res,600));await anim(r,'x2');
   V4.setMask(()=>new Set(CENTERS));V4.setGlow(()=>new Set(CENTERS));
   await say(r,'Ô ở chính giữa mỗi mặt gọi là tâm.');
   await say(r,'Tâm không bao giờ đổi chỗ. Con xem nè.');await anim(r,'R');await anim(r,"R'");
   await say(r,'Màu của tâm là màu của cả mặt đó.');
   const one=p=>{V4.setMask(s=>new Set([...pieceIdx(s,[p]),...CENTERS]));V4.setGlow(s=>pieceIdx(s,[p]))};
-  one(['U','F']);await say(r,'Mảnh có 2 màu gọi là cạnh. Khối Rubik có 12 cạnh.');
-  one(['U','F','R']);await say(r,'Mảnh có 3 màu gọi là góc. Khối Rubik có 8 góc.');
+  one(['D','F']);await say(r,'Mảnh có 2 màu gọi là cạnh. Khối Rubik có 12 cạnh.');
+  one(['D','F','L']);await say(r,'Mảnh có 3 màu gọi là góc. Khối Rubik có 8 góc.');
   V4.setMask(null);V4.setGlow(null);
   await say(r,'Trắng luôn đối diện vàng. Đỏ đối diện cam. Xanh lá đối diện xanh dương.');
   await say(r,'Giờ con thử nhé. Vuốt trên mặt xanh lá theo mũi tên, hoặc bấm nút xanh lá ở dưới.');
@@ -1199,14 +1207,14 @@ function guessFace(rgb){const[h,s,v]=hsv(rgb);if(v<.16)return null;
   const pair=f==='R'||f==='L'?['R','L']:f==='U'||f==='D'?['U','D']:null;
   if(pair&&shots[pair[0]]&&shots[pair[1]]){const L=lab(rgb);f=d2(L,lab(shots[pair[0]][4]))<=d2(L,lab(shots[pair[1]][4]))?pair[0]:pair[1]}
   return f}
-const ORIENT={U:'giữ mặt xanh dương ở phía trên',D:'giữ mặt xanh lá ở phía trên'};
-const faceTip=f=>`Mặt ${CNM[f]}: ${ORIENT[f]||'giữ mặt trắng ở phía trên'}.`;
-const IDLE='Đưa một mặt Rubik vào khung, cho 9 ô vừa khít lưới.';
+const ORIENT={U:'nghiêng cho mặt trắng hướng vào camera, xanh lá ở phía trên',D:'nghiêng cho mặt vàng hướng vào camera, xanh lá ở phía dưới'};
+const faceTip=f=>`Mặt ${CNM[f]}: ${ORIENT[f]||'giữ mặt trắng ở phía dưới'}.`;
+const IDLE='Đưa một mặt vào khung cho 9 ô vừa khít lưới. Luôn cầm mặt trắng ở dưới, xanh lá ở trước.';
 function stip(t){$('stip').textContent=t}
 function suspects(extra){
   const L=Array(54).fill(null),bad=new Set(),seen={},mark=g=>g.forEach(i=>bad.add(i)),add=(k,g)=>(seen[k]=seen[k]||[]).push(g);
   for(const f of ORD){const lab=extra&&extra.f===f?extra.labs:shots[f]&&shots[f].map((rgb,i)=>i===4?f:(fixes[f]&&fixes[f][i])||guessFace(rgb));
-    if(lab)lab.forEach((g,i)=>L[ORD.indexOf(f)*9+i]=g)}
+    if(lab)lab.forEach((g,i)=>L[slotOf(f)+i]=g)}
   for(const g of CF){const c=g.map(i=>L[i]);if(c.some(x=>!x))continue;const o=c.findIndex(x=>x==='U'||x==='D');
     if(o<0||!CC.includes(c[o]+c[(o+1)%3]+c[(o+2)%3]))mark(g);else add('c'+[...c].sort().join(''),g)}
   for(const g of EF){const c=g.map(i=>L[i]);if(c.some(x=>!x))continue;
@@ -1214,7 +1222,7 @@ function suspects(extra){
   for(const k in seen)if(seen[k].length>1)seen[k].forEach(mark);
   const cnt={};L.forEach(x=>{if(x)cnt[x]=(cnt[x]||0)+1});
   return{bad,over:Object.keys(cnt).filter(x=>cnt[x]>9).map(x=>`${CNM[x]} có ${cnt[x]} ô`)}}
-function sMinis(){const sus=suspects(),warnF=f=>shots[f]&&[...Array(9).keys()].some(i=>sus.bad.has(ORD.indexOf(f)*9+i));
+function sMinis(){const sus=suspects(),warnF=f=>shots[f]&&[...Array(9).keys()].some(i=>sus.bad.has(slotOf(f)+i));
   const nW=CAP.filter(([f])=>warnF(f)).length,n=Object.keys(shots).length;
   $('snext').hidden=n<6;
   $('swarn').textContent=nW||sus.over.length?`${nW?nW+' mặt viền đỏ có thể sai màu. Chạm vào để xem. ':''}${sus.over.length?'Màu '+sus.over.join(', ')+' (cần 9).':''}`:'';
@@ -1272,7 +1280,7 @@ function lockFace(f,cells,old,repl){
   if(!old)try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}
   sEdit();$('sconf').hidden=false;stip(old?`Sửa màu mặt ${CNM[f]}.`:'Đã bắt được một mặt.');
 }
-function sEdit(){const L=SC.lock;L.f=L.labs[4];const F=L.f,base=ORD.indexOf(F)*9,sus=suspects({f:F,labs:L.labs}),
+function sEdit(){const L=SC.lock;L.f=L.labs[4];const F=L.f,base=slotOf(F),sus=suspects({f:F,labs:L.labs}),
     moved=F!==L.origF,repl=!!shots[F]&&!(L.old&&!moved);
   $('sok').textContent=L.old&&!moved?'Lưu':repl?'Thay thế':'Đúng';
   $('sagain').textContent=!L.old&&shots[L.origF]&&!moved?'Giữ bản cũ':'Quét lại';$('scancel').hidden=!L.old;

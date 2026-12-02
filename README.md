@@ -2,6 +2,7 @@
 
 Trang web một file (`index.html`) để học và giải Rubik 3×3, chạy hoàn toàn trên trình duyệt, không cần server.
 
+- **Cách cầm thống nhất:** mặt trắng ở dưới, mặt xanh lá ở trước (khi quét, giải và học).
 - **Quét bằng camera:** đưa từng mặt vào khung 3×3, máy tự nhận màu và hỏi lại để xác nhận.
 - **Chụp ảnh:** cách dự phòng khi không mở được camera.
 - **Kiểm tra màu → Giải từng bước:** giải theo tầng (dễ học) hoặc nhanh nhất, cube 3D có hiệu ứng xoay.
