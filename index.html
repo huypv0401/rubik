@@ -97,6 +97,9 @@ input[type=range]{flex:1;height:44px;accent-color:var(--acc)}
 .stages button.cur{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .stc[hidden]{display:none}
 #guide{margin-bottom:6px}
+
+.spd{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+#spdv{display:inline-block;min-width:4ch;text-align:center;font-variant-numeric:tabular-nums}
 #iso2,#iso3{max-width:min(400px,92vw);aspect-ratio:1.22}
 @media(max-width:600px){.stc{padding:10px 12px;margin:6px 0 4px}.stc h3{font-size:16px}.stc p{font-size:14px}#guide .note{margin:6px 0 0}.stages{padding-top:8px}}
 .stc{background:var(--card);border-radius:16px;padding:14px 16px;margin:8px 0 10px;border-left:5px solid var(--acc)}
@@ -147,6 +150,11 @@ input[type=range]{flex:1;height:44px;accent-color:var(--acc)}
 .sdone{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .sdone .mini{border:2px solid #444;cursor:pointer;width:46px;height:46px;padding:2px}
 .sdone .mini.ok{border-color:#2fd47a}
+.sdone .mini.warn{border-color:#ff3b3b;box-shadow:0 0 0 2px #ff3b3b}
+.swarn{color:#ff8a8a;font-size:14px;margin:8px 0 0;text-align:center}
+.swarn:empty{display:none}
+.sgrid button.bad{box-shadow:inset 0 0 0 3px #ff3b3b}
+.sbadtxt{color:#ff8a8a}
 .scanrow{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:12px}
 .scanrow p{margin:0;flex:1 1 220px;font-size:14px;color:var(--mute)}
 @media(prefers-reduced-motion:no-preference){svg .arr{animation:pulse 1.4s ease-in-out infinite}@keyframes pulse{50%{opacity:.55}}}
@@ -229,6 +237,11 @@ input[type=range]{flex:1;height:44px;accent-color:var(--acc)}
             <button class="btn alt" id="back">Lùi</button>
             <button class="btn go" id="next">Tiếp</button>
             <button class="btn alt" id="play">Tự chạy</button>
+          </div>
+          <div class="spd" role="group" aria-label="Tốc độ xoay">
+            <button class="btn alt" id="slower">− Chậm hơn</button>
+            <span><span class="note" style="margin:0">Tốc độ</span> <b id="spdv">100%</b></span>
+            <button class="btn alt" id="faster">Nhanh hơn +</button>
           </div>
           <div class="net" id="net2" style="margin-top:20px;max-width:340px"></div>
         </div>
@@ -315,7 +328,7 @@ input[type=range]{flex:1;height:44px;accent-color:var(--acc)}
       <div class="row" style="margin:10px 0 0"><button class="btn go" id="sok">Đúng</button><button class="btn alt" id="sagain">Quét lại</button><button class="btn alt" id="scancel" hidden>Huỷ</button></div></div></div>
     <div class="sfail" id="sfail" hidden><p id="sfmsg"></p><button class="btn go" id="sphoto">Dùng cách chụp ảnh</button></div>
   </div>
-  <div class="sbar"><div class="sdone" id="sdone"></div><div class="row" style="margin:8px 0 0;justify-content:space-between;align-items:center"><span id="scount" class="note" style="margin:0;color:#ccc"></span><button class="btn alt" id="sclose">Đóng</button></div></div>
+  <div class="sbar"><div class="sdone" id="sdone"></div><div class="row" style="margin:8px 0 0;justify-content:space-between;align-items:center"><span id="scount" class="note" style="margin:0;color:#ccc"></span><span style="display:flex;gap:8px"><button class="btn go" id="snext" hidden>Xong</button><button class="btn alt" id="sclose">Đóng</button></span></div><p class="swarn" id="swarn" aria-live="polite"></p></div>
 </div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT">
   <div>
@@ -549,7 +562,7 @@ const FKEY={};for(let i=0;i<54;i++){const[p,n]=place3(ORD[i/9|0],(i%9)/3|0,i%3);
 function rot3(v,ax,s){let[x,y,z]=v;if(ax===0)[y,z]=s>0?[z,-y]:[-z,y];else if(ax===1)[z,x]=s>0?[x,-z]:[-x,z];else[x,y]=s>0?[y,-x]:[-y,x];return[x,y,z]}
 function quarter(str,f){const[ax,s,all]=AX3[f],out=Array(54);for(let i=0;i<54;i++){let[p,n]=place3(ORD[i/9|0],(i%9)/3|0,i%3);if(all||p[ax]===s){p=rot3(p,ax,s);n=rot3(n,ax,s)}out[FKEY[p+'|'+n]]=str[i]}return out.join('')}
 function CubeView(el,label,roomy,opts={}){
-  let str=SOLVED,hint=null,pal=col,maskFn=null,glowFn=null,glowSet=null,pulse=0,waiters=[];const SLOW=opts.slow||1;
+  let str=SOLVED,hint=null,pal=col,maskFn=null,glowFn=null,glowSet=null,pulse=0,waiters=[];let SLOW=opts.slow||1;
   const flat=()=>{el.innerHTML=`<svg viewBox="-2.9 -3.3 5.8 6.6" role="img" aria-label="${label}" style="width:100%;height:100%"></svg>`;const svg=el.firstChild;
     return{set(s,h,p){iso(svg,s,h,p||col)},play(a,m,b,h,p){iso(svg,b,h,p||col)},idle:()=>Promise.resolve(),setMask(){},setGlow(){},flat:1}};
   if(!window.THREE)return flat();
@@ -642,6 +655,7 @@ function CubeView(el,label,roomy,opts={}){
     cv.addEventListener('pointercancel',()=>{st=null});
   }
   return{
+    setSpeed(f){SLOW=f},
     idle:()=>busy?new Promise(r=>waiters.push(r)):Promise.resolve(),
     setMask(f){maskFn=f;if(!busy){paint(str,hint,pal);draw()}},
     setGlow(f){glowFn=f;if(!busy){paint(str,hint,pal);draw()}},
@@ -770,10 +784,18 @@ function show(){
   [...$('chips').children].forEach((b,i)=>b.className='chip'+(i<k?' past':i===k?' cur':''));
   const cur=$('chips').children[k];if(cur)cur.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'});
 }
-const stop=()=>{clearInterval(timer);timer=null;$('play').textContent='Tự chạy'};
+const stop=()=>{timer=null;$('play').textContent='Tự chạy'};
+let spd=1;try{spd=Math.min(2,Math.max(.3,+localStorage.getItem('rubik-spd')||1))}catch(e){}
+function spdUI(){$('spdv').textContent=Math.round(spd*100)+'%';if(V2.setSpeed)V2.setSpeed(1/spd);$('slower').disabled=spd<=.3;$('faster').disabled=spd>=2;try{localStorage.setItem('rubik-spd',spd)}catch(e){}}
+$('slower').onclick=()=>{spd=Math.max(.3,Math.round(spd*10-1)/10);spdUI()};
+$('faster').onclick=()=>{spd=Math.min(2,Math.round(spd*10+1)/10);spdUI()};
+spdUI();
 $('next').onclick=()=>{stop();if(k<sol.length){k++;show()}};
 $('back').onclick=()=>{stop();if(k>0){k--;show()}};
-$('play').onclick=()=>{if(timer)return stop();if(k>=sol.length)k=0;$('play').textContent='Dừng';show();timer=setInterval(()=>{if(k>=sol.length)return stop();k++;show()},1600)};
+$('play').onclick=async()=>{if(timer)return stop();const tk=timer={};$('play').textContent='Dừng';
+  if(k>=sol.length){k=0;show()}await V2.idle();
+  while(timer===tk&&k<sol.length){await new Promise(r=>setTimeout(r,750/spd));if(timer!==tk)break;k++;show();await V2.idle()}
+  if(timer===tk)stop()};
 $('chips').onclick=e=>{const b=e.target.closest('[data-k]');if(b){stop();k=+b.dataset.k;show()}};
 document.addEventListener('keydown',e=>{if(!$('sol').classList.contains('on')||$('player').hidden)return;if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('back').click()});
 
@@ -1114,7 +1136,7 @@ $('vtest').onclick=()=>{pickVoice();const was=SP.on;SP.on=true;speak('Xin chào 
 
 /* ---------- live camera scanner: fixed 3×3 frame, auto-capture when stable, confirm ---------- */
 const PAGES_URL='https://huypv0401.github.io/rubik/';
-const SC={stream:null,raf:0,hist:[],lock:null,frame:0,cells:null};
+const SC={stream:null,raf:0,hist:[],lock:null,frame:0,cells:null,ignore:null,badRun:0,qtext:''};
 const scv=$('scv'),vid=$('vid'),tiny=document.createElement('canvas');tiny.width=tiny.height=96;
 const tctx=tiny.getContext('2d',{willReadFrequently:true});
 function hsv([r,g,b]){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;
@@ -1129,8 +1151,22 @@ const ORIENT={U:'giữ mặt xanh dương ở phía trên',D:'giữ mặt xanh l
 const faceTip=f=>`Mặt ${CNM[f]}: ${ORIENT[f]||'giữ mặt trắng ở phía trên'}.`;
 const IDLE='Đưa một mặt Rubik vào khung, cho 9 ô vừa khít lưới.';
 function stip(t){$('stip').textContent=t}
-function sMinis(){
-  $('sdone').innerHTML=CAP.map(([f])=>{const s=shots[f];return`<button class="mini${s?' ok':''}" data-redo="${f}" aria-label="Mặt ${CNM[f]}${s?', đã quét, chạm để quét lại':', chưa quét'}" style="--c:${STD[f]}">${Array.from({length:9},(_,i)=>`<i style="${s?'background:'+hex(s[i]):i===4?'background:'+STD[f]:''}"></i>`).join('')}</button>`}).join('');
+function suspects(extra){
+  const L=Array(54).fill(null),bad=new Set(),seen={},mark=g=>g.forEach(i=>bad.add(i)),add=(k,g)=>(seen[k]=seen[k]||[]).push(g);
+  for(const f of ORD){const lab=extra&&extra.f===f?extra.labs:shots[f]&&shots[f].map((rgb,i)=>i===4?f:(fixes[f]&&fixes[f][i])||guessFace(rgb));
+    if(lab)lab.forEach((g,i)=>L[ORD.indexOf(f)*9+i]=g)}
+  for(const g of CF){const c=g.map(i=>L[i]);if(c.some(x=>!x))continue;const o=c.findIndex(x=>x==='U'||x==='D');
+    if(o<0||!CC.includes(c[o]+c[(o+1)%3]+c[(o+2)%3]))mark(g);else add('c'+[...c].sort().join(''),g)}
+  for(const g of EF){const c=g.map(i=>L[i]);if(c.some(x=>!x))continue;
+    if(!EC.includes(c[0]+c[1])&&!EC.includes(c[1]+c[0]))mark(g);else add('e'+[...c].sort().join(''),g)}
+  for(const k in seen)if(seen[k].length>1)seen[k].forEach(mark);
+  const cnt={};L.forEach(x=>{if(x)cnt[x]=(cnt[x]||0)+1});
+  return{bad,over:Object.keys(cnt).filter(x=>cnt[x]>9).map(x=>`${CNM[x]} có ${cnt[x]} ô`)}}
+function sMinis(){const sus=suspects(),warnF=f=>shots[f]&&[...Array(9).keys()].some(i=>sus.bad.has(ORD.indexOf(f)*9+i));
+  const nW=CAP.filter(([f])=>warnF(f)).length,n=Object.keys(shots).length;
+  $('snext').hidden=n<6;
+  $('swarn').textContent=nW||sus.over.length?`${nW?nW+' mặt viền đỏ có thể sai màu. Chạm vào để xem. ':''}${sus.over.length?'Màu '+sus.over.join(', ')+' (cần 9).':''}`:'';
+  $('sdone').innerHTML=CAP.map(([f])=>{const s=shots[f];return`<button class="mini${s?' ok':''}${warnF(f)?' warn':''}" data-redo="${f}" aria-label="Mặt ${CNM[f]}${s?(warnF(f)?', có thể sai màu, chạm để kiểm tra':', đã quét, chạm để sửa'):', chưa quét'}" style="--c:${STD[f]}">${Array.from({length:9},(_,i)=>`<i style="${s?'background:'+hex(s[i]):i===4?'background:'+STD[f]:''}"></i>`).join('')}</button>`}).join('');
   $('scount').textContent=`${Object.keys(shots).length}/6 mặt`;
 }
 $('sdone').onclick=e=>{const b=e.target.closest('[data-redo]');if(!b||SC.lock)return;const f=b.dataset.redo;if(!shots[f])return;
@@ -1172,20 +1208,22 @@ function sampleLive(sx,sy,sw){
   return out}
 function judge(cells){
   const bad=cells.some(c=>!c.f||c.spread>38);
-  if(bad){SC.hist=[];stip(IDLE);return}
-  const key=cells.map(c=>c.f).join(''),f=cells[4].f;
-  if(shots[f]){SC.hist=[];stip(`Mặt ${CNM[f]} quét rồi. Đưa mặt khác vào khung, hoặc chạm vào hình nhỏ bên dưới để quét lại.`);return}
-  SC.hist.push(key);if(SC.hist.length>5)SC.hist.shift();stip(faceTip(f)+' Giữ yên…');
-  if(SC.hist.length===5&&SC.hist.every(x=>x===key))lockFace(f,cells);
+  if(bad){SC.hist=[];if(++SC.badRun>8)SC.ignore=null;stip(IDLE);return}
+  SC.badRun=0;const key=cells.map(c=>c.f).join(''),f=cells[4].f;
+  if(SC.ignore===f){stip(`Đã giữ bản cũ của mặt ${CNM[f]}. Đưa mặt khác vào khung.`);return}
+  SC.ignore=null;
+  SC.hist.push(key);if(SC.hist.length>5)SC.hist.shift();stip(shots[f]?`Mặt ${CNM[f]} đã quét rồi. Giữ yên nếu muốn quét thay thế…`:faceTip(f)+' Giữ yên…');
+  if(SC.hist.length===5&&SC.hist.every(x=>x===key))lockFace(f,cells,false,!!shots[f]);
 }
-function lockFace(f,cells,old){
-  SC.lock={f,cells,old:!!old,labs:cells.map(c=>c.f),orig:cells.map(c=>c.f),sel:-1};if(!old)try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}
-  $('sq').innerHTML=`Mặt <b>${CNM[f]}</b>. ${old?'Chạm vào ô sai để sửa màu, hoặc quét lại.':'Màu giống cube thật chưa? Ô nào sai thì chạm vào để sửa.'}`;
-  $('sok').textContent=old?'Lưu':'Đúng';$('sagain').textContent='Quét lại';$('scancel').hidden=!old;
+function lockFace(f,cells,old,repl){
+  SC.lock={f,cells,old:!!old,repl:!!repl,labs:cells.map(c=>c.f),orig:cells.map(c=>c.f),sel:-1};if(!old)try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}
+  SC.qtext=repl?`Mặt <b>${CNM[f]}</b> đã quét rồi. Thay bằng lần quét mới này không?`:`Mặt <b>${CNM[f]}</b>. ${old?'Chạm vào ô sai để sửa màu, hoặc quét lại.':'Màu giống cube thật chưa? Ô nào sai thì chạm vào để sửa.'}`;
+  $('sok').textContent=old?'Lưu':repl?'Thay thế':'Đúng';$('sagain').textContent=repl?'Giữ bản cũ':'Quét lại';$('scancel').hidden=!old;
   sEdit();$('sconf').hidden=false;stip(old?`Sửa màu mặt ${CNM[f]}.`:'Đã bắt được một mặt.');
 }
-function sEdit(){const L=SC.lock;
-  $('sprev').innerHTML=L.labs.map((g,i)=>`<button data-i="${i}" style="background:${STD[g]}" class="${L.sel===i?'sel':''}${g!==L.orig[i]||(L.old&&fixes[L.f]&&fixes[L.f][i]===g)?' fixd':''}" ${i===4?'disabled aria-label="Ô tâm, không sửa"':`aria-label="Ô ${i+1}, màu ${CNM[g]}, chạm để sửa"`}></button>`).join('');
+function sEdit(){const L=SC.lock,base=ORD.indexOf(L.f)*9,sus=suspects({f:L.f,labs:L.labs});
+  $('sq').innerHTML=SC.qtext+([...Array(9).keys()].some(i=>sus.bad.has(base+i))?' <span class="sbadtxt">Ô viền đỏ không khớp với các mặt đã quét, có thể sai màu.</span>':'');
+  $('sprev').innerHTML=L.labs.map((g,i)=>`<button data-i="${i}" style="background:${STD[g]}" class="${sus.bad.has(base+i)?'bad ':''}${L.sel===i?'sel':''}${g!==L.orig[i]||(L.old&&fixes[L.f]&&fixes[L.f][i]===g)?' fixd':''}" ${i===4?'disabled aria-label="Ô tâm, không sửa"':`aria-label="Ô ${i+1}, màu ${CNM[g]}, chạm để sửa"`}></button>`).join('');
   $('spal').hidden=L.sel<0;
   $('spal').innerHTML=[...ORD].map(g=>`<button data-g="${g}" style="background:${STD[g]}" aria-label="Màu ${CNM[g]}" aria-pressed="${L.sel>=0&&L.labs[L.sel]===g}"></button>`).join('');
 }
@@ -1195,12 +1233,12 @@ $('spal').onclick=e=>{const b=e.target.closest('[data-g]');const L=SC.lock;if(!b
 $('sok').onclick=()=>{const L=SC.lock;if(!L)return;shots[L.f]=L.cells.map(c=>c.rgb);
   const fx={};L.labs.forEach((g,i)=>{if(i!==4&&(g!==L.orig[i]||(fixes[L.f]&&fixes[L.f][i]&&L.old)))fx[i]=g});if(Object.keys(fx).length)fixes[L.f]=fx;else delete fixes[L.f];
   save();SC.lock=null;SC.hist=[];$('sconf').hidden=true;sMinis();
-  if(Object.keys(shots).length===6){closeScan();classify();go('chk');return}
+  if(Object.keys(shots).length===6){if(!$('swarn').textContent){closeScan();classify();go('chk')}else stip('Đủ 6 mặt nhưng có mặt viền đỏ. Kiểm tra lại, hoặc bấm Xong để sang bước sửa màu.');return}
   const left=CAP.map(x=>x[0]).filter(f=>!shots[f]);stip(`Còn ${left.length} mặt: ${left.map(f=>CNM[f]).join(', ')}.`)};
 $('sagain').onclick=()=>{const L=SC.lock;SC.lock=null;SC.hist=[];$('sconf').hidden=true;
-  if(L&&L.old){delete shots[L.f];delete fixes[L.f];save();sMinis();stip(`Quét lại mặt ${CNM[L.f]}. `+faceTip(L.f))}else stip(IDLE)};
+  if(L&&L.repl){SC.ignore=L.f;stip(`Đã giữ bản cũ của mặt ${CNM[L.f]}.`)}else if(L&&L.old){delete shots[L.f];delete fixes[L.f];save();sMinis();stip(`Quét lại mặt ${CNM[L.f]}. `+faceTip(L.f))}else stip(IDLE)};
 $('scancel').onclick=()=>{SC.lock=null;SC.hist=[];$('sconf').hidden=true;stip(IDLE)};
-$('sclose').onclick=closeScan;$('sphoto').onclick=closeScan;
+$('sclose').onclick=closeScan;$('snext').onclick=()=>{closeScan();classify();go('chk')};$('sphoto').onclick=closeScan;
 $('scanBtn').onclick=openScan;
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&SC.stream)closeScan()});
 function guide(ctx,W,H,x0,y0,S,cells){
